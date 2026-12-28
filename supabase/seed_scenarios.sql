@@ -1,0 +1,1 @@
+-- Data skenario dibuat lewat POST /api/scenarios/load (memakai berkas PDF asli), jadi tidak ada baris seed.

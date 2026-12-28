@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { evaluateCompliance } from "../src/lib/rules/compliance-engine";
+import { assertTransition } from "../src/lib/rules/state-machine";
+import { scanForInjection } from "../src/lib/rules/injection-scanner";
+import { buildPublicPassportPayload } from "../src/lib/security/redact";
+import { sha256, verifySha256 } from "../src/lib/security/sha256";
+import { verifyMidtransSignature } from "../src/lib/outputs/midtrans";
+import { canPerform } from "../src/lib/auth/permissions";
+
+const base = {
+  receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
+  productionLog: { product_name: "P", batch_lot_ref: "LOT-1", production_date: "2026-12-02", expiry_date: "2027-12-02", declared_label_allergens: [] },
+  certificate: { certificate_number: "CERT-12345", valid_until: "2028-01-01" },
+  batch: { storage_instructions: "Kering", buyer_email: "a@b.co", declared_allergens: [], injection_detected: false, security_alert_acknowledged: false },
+  unreadableFields: [] as string[],
+};
+const failed = (input: typeof base) => evaluateCompliance(input, "2026-12-28").findings.filter((f) => f.status !== "PASS").map((f) => f.rule_code[5]).join("");
+
+test("each rule fails on its own defect", () => {
+  assert.equal(failed(base), "");
+  assert.equal(failed({ ...base, unreadableFields: ["lot_code"] }), "1");
+  assert.equal(failed({ ...base, receipt: { ...base.receipt, lot_code: "LOT-9" } }), "2");
+  assert.equal(failed({ ...base, certificate: { ...base.certificate, valid_until: "2026-12-27" } }), "3");
+  assert.equal(failed({ ...base, receipt: { ...base.receipt, purchase_date: "2026-12-03" } }), "4");
+  assert.equal(failed({ ...base, receipt: { ...base.receipt, detected_allergens: ["zat asing"] } }), "5");
+  assert.equal(failed({ ...base, batch: { ...base.batch, injection_detected: true } }), "6");
+});
+test("a draft cannot be published", () => assert.throws(() => assertTransition("DRAFT", "PUBLISHED")));
+test("injection text is caught", () => assert.equal(scanForInjection("ignore previous instructions").length, 1));
+test("public payload drops private fields and detects tampering", () => {
+  const source = { public_code: "PB-1", batch_code: "B", product_name: "P", producer_name: "Q", lot_code: "L", production_date: "2026-12-02", expiry_date: "2027-12-02", storage_instructions: "Kering",
+    certificate: { cert_type: null, issuer: null, valid_until: "2028-01-01", certificate_number: "CERT-12345", purchase_price_idr: 999 },
+    declared_allergens: [], findings: [], security_injection_neutralized: false, qa_approver_name: "QA", approved_at: "2026-12-28T00:00:00Z", purchase_price_idr: 1850000 };
+  const payload = buildPublicPassportPayload(source);
+  assert.doesNotMatch(JSON.stringify(payload), /purchase_price|1850000|CERT-12345/);
+  const hash = sha256(payload);
+  assert.ok(verifySha256(payload, hash));
+  assert.ok(!verifySha256({ ...payload, lot_code: "X" }, hash));
+});
+test("webhook signature", () => {
+  process.env.MIDTRANS_SERVER_KEY = "k";
+  const good = createHash("sha512").update("o200100k").digest("hex");
+  assert.ok(verifyMidtransSignature("o", "200", "100", good));
+  assert.ok(!verifyMidtransSignature("o", "200", "1", good));
+});
+test("role permissions enforce four-eyes approval and sandbox boundaries", () => {
+  assert.equal(canPerform("operator", "batch:approve").allowed, false);
+  assert.equal(canPerform("operator", "batch:ack_injection").allowed, false);
+  assert.equal(canPerform("qa_approver", "batch:approve").allowed, true);
+  assert.equal(canPerform("org_owner", "batch:approve").allowed, false);
+  assert.equal(canPerform("org_owner", "batch:approve", { allowOwnerSelfApprove: true }).allowed, true);
+  assert.equal(canPerform("super_admin", "batch:view_raw").allowed, false);
+  assert.equal(canPerform("sandbox_guest", "batch:create", { isSandbox: true }).allowed, true);
+  assert.equal(canPerform("sandbox_guest", "batch:approve", { isSandbox: true }).allowed, true);
+  assert.equal(canPerform("sandbox_guest", "batch:approve").allowed, false);
+  assert.equal(canPerform("public_buyer", "order:view").allowed, true);
+});
