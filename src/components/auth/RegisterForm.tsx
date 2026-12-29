@@ -39,7 +39,7 @@ export function RegisterForm() {
       </div>
       <div>
         <label htmlFor="register-email" className="font-semibold">Email</label>
-        <input id="register-email" className="field" name="email" type="email" autoComplete="email" required maxLength={254} />
+        <input id="register-email" className="field" name="email" type="email" inputMode="email" autoComplete="email" spellCheck={false} required maxLength={254} />
       </div>
       <div>
         <label htmlFor="register-password" className="font-semibold">Kata sandi</label>

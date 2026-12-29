@@ -1,14 +1,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Leaf } from "lucide-react";
 import { guidePages } from "./content";
 
 function BrandMark({ inverse = false }: { inverse?: boolean }) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2.5 ${inverse ? "text-white" : "text-brand"}`}>
-      <span className={`grid size-10 place-items-center rounded-xl text-white shadow-sm ${inverse ? "bg-white/10" : "bg-brand"}`} aria-hidden="true">
-        <Leaf size={22} strokeWidth={2.2} />
-      </span>
+    <Link href="/" className={inverse ? "text-white" : "text-brand"}>
       <span className="leading-tight">
         <span className="block text-lg font-extrabold tracking-tight">PanenBukti</span>
         <span className={`hidden text-[11px] font-medium sm:block ${inverse ? "text-emerald-100" : "text-slate-600"}`}>Pra-audit dokumen batch</span>
@@ -40,8 +36,8 @@ export function MarketingLayout({ children, activeHref }: { children: ReactNode;
           </nav>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Link href="/login" className="hidden min-h-11 items-center rounded-lg px-3 text-sm font-bold text-brand hover:bg-tint sm:inline-flex">Masuk</Link>
-            <Link href="/scan#contoh" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-dark sm:px-4">
-              <span className="sm:hidden">Coba</span><span className="hidden sm:inline">Coba pemeriksaan</span><ArrowRight size={16} aria-hidden="true" />
+            <Link href="/scan#contoh" className="inline-flex min-h-11 items-center rounded-lg bg-brand px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-dark sm:px-4">
+              <span className="sm:hidden">Coba</span><span className="hidden sm:inline">Coba pemeriksaan</span>
             </Link>
           </div>
         </div>
@@ -87,7 +83,7 @@ export function PageIntro({ eyebrow, title, description }: { eyebrow: string; ti
   return (
     <header className="max-w-3xl">
       <Link href="/" className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand underline underline-offset-4">
-        <ArrowLeft size={16} aria-hidden="true" />Beranda
+        Beranda
       </Link>
       <p className="text-sm font-bold uppercase tracking-wider text-emerald-800">{eyebrow}</p>
       <h1 className="mt-2 text-4xl font-extrabold leading-tight text-brand sm:text-5xl">{title}</h1>
@@ -120,8 +116,8 @@ export function GuideCTA({
           <p className="mt-3 leading-7 text-emerald-50">{description}</p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Link href={primaryHref} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 font-bold text-brand transition-colors hover:bg-emerald-50">
-            {primaryLabel}<ArrowRight size={17} aria-hidden="true" />
+          <Link href={primaryHref} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-white px-5 font-bold text-brand transition-colors hover:bg-emerald-50">
+            {primaryLabel}
           </Link>
           <Link href={secondaryHref} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/60 px-5 font-bold text-white transition-colors hover:bg-white/10">
             {secondaryLabel}

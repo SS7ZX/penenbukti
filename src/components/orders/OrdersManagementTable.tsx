@@ -105,7 +105,7 @@ export function OrdersManagementTable({ canUpdate }: { canUpdate: boolean }) {
                   <p className="text-sm text-slate-600">{order.quantity_packs} paket · Rp {order.gross_amount.toLocaleString("id-ID")} · paspor {order.public_code}</p>
                   <p className="text-xs text-slate-500">{new Date(order.created_at).toLocaleString("id-ID")}</p>
                 </div>
-                <div className="text-right">
+                <div className="text-left sm:text-right">
                   <p className="font-semibold">{order.payment_status === "PAID" ? "Pembayaran terkonfirmasi" : `Pembayaran: ${order.payment_status}`}</p>
                   <p className="mt-1 text-sm">{STATUS_LABELS[order.fulfillment_status]}</p>
                   {order.tracking_number && <p className="text-xs text-slate-600">Resi: {order.tracking_number}</p>}

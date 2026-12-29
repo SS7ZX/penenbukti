@@ -93,16 +93,17 @@ export function TeamMembersTable({ canManage }: { canManage: boolean }) {
         {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-crit" role="alert">{error}</p>}
         {notice && <p className="mt-3 rounded bg-emerald-50 p-3 text-sm text-emerald-900" role="status">{notice}</p>}
         {loading && <p className="mt-3 text-sm" role="status">Memuat anggota...</p>}
+        {!loading && !error && members.length === 0 && <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">Belum ada anggota yang dapat ditampilkan.</p>}
         {members.length > 0 && (
           <div className="mt-4 space-y-3">
             {members.map((member) => (
-              <article key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
-                <div className="min-w-48">
+              <article key={member.id} className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-[minmax(12rem,1fr)_auto] sm:items-center">
+                <div className="min-w-0">
                   <p className="font-semibold">{member.profiles?.full_name ?? "Nama belum tersedia"}</p>
                   <p className="text-sm text-slate-600">{member.profiles?.email ?? member.user_id}</p>
                   <p className={`mt-1 text-xs font-semibold ${member.is_active ? "text-emerald-800" : "text-slate-500"}`}>{member.is_active ? "Aktif" : "Nonaktif"}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="grid gap-2 sm:flex sm:items-end">
                   <label className="text-xs font-semibold">
                     Peran
                     <select className="field mt-1" value={member.role} disabled={!canManage || busyId === member.id} onChange={(event) => void updateMember(member, { role: event.target.value as OrgRole })}>

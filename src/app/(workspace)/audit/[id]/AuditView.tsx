@@ -28,14 +28,30 @@ export function AuditView() {
     try { await api(`/api/batches/${id}/${action}`, body); setOpen(false); } catch (e) { setError((e as Error).message); setOpen(false); }
     await load(); setBusy(false);
   };
-  if (!d) return <><Header /><p className="p-5" role="status">{error || "Memuat batch"}</p></>;
+  if (!d) return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="panel" role={error ? "alert" : "status"} aria-live="polite">
+          <p className="eyebrow">Batch pemeriksaan</p>
+          <h1 className="mt-2 text-2xl font-extrabold text-brand">{error ? "Batch tidak dapat dimuat" : "Memuat batch"}</h1>
+          <p className="mt-2 text-sm text-slate-600">{error || "Sedang mengambil status, dokumen, temuan, dan jejak audit."}</p>
+        </div>
+      </main>
+    </>
+  );
   const { batch: b, findings, passport } = d;
   const passed = findings.filter((f) => f.status === "PASS").length, ready = b.status === "READY_FOR_APPROVAL";
-  return (<><Header /><main className="mx-auto grid max-w-6xl gap-5 p-5 lg:grid-cols-[1fr_20rem]">
+  return (<><Header /><main className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-bold">{b.product_name}</h1><StatusBadge status={b.status} /><span className="font-mono text-sm">{b.batch_code}</span></div>
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <p className="eyebrow">Batch pemeriksaan</p>
+          <h1 className="mt-2 text-3xl font-extrabold text-brand sm:text-4xl">{b.product_name}</h1>
+        </div>
+        <div className="flex items-center gap-2"><StatusBadge status={b.status} /><span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-bold text-slate-600">{b.batch_code}</span></div>
+      </header>
       <DisclaimerBanner />
-      {(error || b.error_message) && <p role="alert" className="font-semibold text-crit">{error || b.error_message}</p>}
       {b.injection_detected && <SecurityAlertBanner snippets={b.quarantined_snippets} acknowledged={b.security_alert_acknowledged} />}
       <Stepper status={b.status} />
       <NextAction status={b.status}>

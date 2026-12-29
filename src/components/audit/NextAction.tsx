@@ -8,5 +8,5 @@ const COPY: Record<string, [string, string]> = {
   FAILED_SYSTEM: ["Audit tidak selesai", "Gangguan teknis bukan hasil lulus atau gagal aturan. Tinjau pesan galat, lalu jalankan ulang audit."],
 };
 export const NextAction = ({ status, children }: { status: string; children?: React.ReactNode }) => (
-  <section aria-live="polite" className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-tint p-5"><div><h2 className="text-lg font-bold text-brand">{COPY[status]?.[0]}</h2><p className="text-sm">{COPY[status]?.[1]}</p></div>{children}</section>
+  <section aria-live="polite" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-tint to-white p-5 shadow-sm"><div className="max-w-xl"><h2 className="text-lg font-extrabold text-brand">{COPY[status]?.[0]}</h2><p className="mt-1 text-sm leading-6 text-slate-600">{COPY[status]?.[1]}</p></div>{children}</section>
 );

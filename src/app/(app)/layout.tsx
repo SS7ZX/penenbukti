@@ -24,7 +24,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <AppSidebar context={context} />
-      <main className="min-w-0 p-4 sm:p-7 lg:p-9">
+      <main className="min-w-0 p-4 pb-24 sm:p-7 sm:pb-28 lg:p-9 lg:pb-9">
         <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>
       {!context.isPlatformAdmin && !context.activeMembership && (

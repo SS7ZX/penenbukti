@@ -1,72 +1,47 @@
-import {
-  ArrowDown,
-  BadgeCheck,
-  BookOpenCheck,
-  ClipboardCheck,
-  FileCheck2,
-  FileSearch,
-  FileText,
-  Leaf,
-  ShieldCheck,
-  UserRoundCheck,
-  Workflow,
-} from "lucide-react";
-
 export const guidePages = [
-  { href: "/alur", label: "Alur", title: "Cara kerja", description: "Tahapan dari dokumen masuk sampai keputusan penerbitan.", icon: Workflow },
-  { href: "/dokumen", label: "Dokumen", title: "Persiapan dokumen", description: "Berkas yang diperlukan, informasi yang diperiksa, dan batas unggahan.", icon: FileText },
-  { href: "/pemeriksaan", label: "Pemeriksaan", title: "Enam pemeriksaan", description: "Apa yang ditinjau sistem dan batas makna setiap temuan.", icon: FileSearch },
-  { href: "/hasil", label: "Hasil", title: "Memahami status", description: "Arti status batch dan langkah yang dapat dilakukan berikutnya.", icon: ClipboardCheck },
-  { href: "/paspor", label: "Paspor", title: "Paspor digital", description: "Informasi publik, data yang tidak ditampilkan, PDF, dan tautan verifikasi.", icon: ShieldCheck },
-  { href: "/faq", label: "FAQ", title: "Pertanyaan umum", description: "Jawaban tentang penggunaan, batas, dan tanggung jawab.", icon: BookOpenCheck },
+  { href: "/alur", label: "Alur", title: "Cara kerja", description: "Tahapan dari dokumen masuk sampai keputusan penerbitan." },
+  { href: "/dokumen", label: "Dokumen", title: "Persiapan dokumen", description: "Berkas yang diperlukan, informasi yang diperiksa, dan batas unggahan." },
+  { href: "/pemeriksaan", label: "Pemeriksaan", title: "Enam pemeriksaan", description: "Apa yang ditinjau sistem dan batas makna setiap temuan." },
+  { href: "/hasil", label: "Hasil", title: "Memahami status", description: "Arti status batch dan langkah yang dapat dilakukan berikutnya." },
+  { href: "/paspor", label: "Paspor", title: "Paspor digital", description: "Informasi publik, data yang tidak ditampilkan, PDF, dan tautan verifikasi." },
+  { href: "/faq", label: "FAQ", title: "Pertanyaan umum", description: "Jawaban tentang penggunaan, batas, dan tanggung jawab." },
 ];
 
 export const workflowSteps = [
   {
-    number: "01",
     title: "Unggah tiga dokumen",
     description: "Tambahkan satu nota bahan baku, satu log produksi, dan satu sertifikat pemasok untuk batch yang sama. Lengkapi juga email pembeli dan cara penyimpanan agar aturan kelengkapan lulus.",
     detail: "Pastikan kode lot, nama produk, dan tanggal yang relevan dapat dibaca pada berkas sumber.",
-    icon: FileText,
   },
   {
-    number: "02",
     title: "Mulai pemeriksaan",
     description: "Setelah berkas diterima, jalankan audit. AI membantu membaca data dan enam aturan menandai hal yang perlu ditinjau.",
     detail: "Proses dapat memerlukan sekitar satu sampai dua menit; waktu sebenarnya dapat berbeda menurut berkas dan layanan.",
-    icon: FileSearch,
   },
   {
-    number: "03",
     title: "Tinjau dan klarifikasi",
     description: "Periksa nilai yang terbaca dan pesan tiap temuan. Lengkapi data yang tidak terbaca atau unggah dokumen revisi bila diperlukan.",
     detail: "Setelah klarifikasi, audit dijalankan kembali. Jangan mengonfirmasi data yang belum dibandingkan dengan sumbernya.",
-    icon: UserRoundCheck,
   },
   {
-    number: "04",
     title: "Penanggung jawab mutu menyetujui",
     description: "Jika semua aturan lulus, penanggung jawab mutu meninjau ringkasan, menyatakan tanggung jawab, lalu menyetujui penerbitan.",
     detail: "Persetujuan manusia merupakan prasyarat penerbitan; hasil AI atau aturan saja tidak menerbitkan paspor.",
-    icon: BadgeCheck,
   },
 ];
 
 export const documents = [
   {
-    icon: FileText,
     title: "Nota bahan baku",
     summary: "Sumber informasi pemasok dan bahan yang digunakan.",
     fields: ["Nama pemasok", "Nama bahan", "Kode lot", "Tanggal pembelian"],
   },
   {
-    icon: ClipboardCheck,
     title: "Log produksi",
     summary: "Catatan batch produk yang dibuat.",
     fields: ["Nama produk", "Lot produksi", "Tanggal produksi dan kedaluwarsa", "Penyimpanan dan alergen"],
   },
   {
-    icon: BadgeCheck,
     title: "Sertifikat pemasok",
     summary: "Bukti yang masa berlaku dan informasinya perlu ditinjau.",
     fields: ["Jenis sertifikat", "Nomor sertifikat", "Penerbit", "Tanggal berlaku"],
@@ -75,32 +50,26 @@ export const documents = [
 
 export const checks = [
   {
-    icon: FileCheck2,
     title: "Kelengkapan dan keterbacaan",
     description: "Menandai kolom penting yang kosong, buram, atau belum dapat diverifikasi.",
   },
   {
-    icon: Workflow,
     title: "Kecocokan kode lot",
     description: "Membandingkan kode lot bahan pada nota dengan catatan produksi.",
   },
   {
-    icon: BadgeCheck,
     title: "Masa berlaku sertifikat",
     description: "Memeriksa tanggal berlaku sertifikat terhadap tanggal produksi dan hari ini.",
   },
   {
-    icon: ArrowDown,
     title: "Urutan tanggal",
     description: "Memeriksa urutan pembelian, produksi, dan kedaluwarsa.",
   },
   {
-    icon: Leaf,
     title: "Deklarasi alergen",
     description: "Menandai alergen yang terdeteksi tetapi belum dicantumkan untuk ditinjau.",
   },
   {
-    icon: ShieldCheck,
     title: "Keamanan isi dokumen",
     description: "Mengarantina instruksi mencurigakan agar tidak diperlakukan sebagai perintah.",
   },

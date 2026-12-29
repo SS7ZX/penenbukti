@@ -1,18 +1,119 @@
 @import "tailwindcss";
-@theme { --color-brand: #163832; --color-brand-dark: #0f2924; --color-tint: #eaf2f0; --color-warn: #b45309; --color-crit: #b91c1c; --color-ok: #047857; }
-@layer base { body { @apply bg-slate-50 text-slate-900 antialiased; } :focus-visible { outline: 3px solid #b45309; outline-offset: 2px; } }
-@layer components {
-  .btn { @apply rounded-md bg-brand px-4 py-2.5 font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-500; }
-  .btn-alt { @apply rounded-md border border-brand bg-white px-4 py-2 font-semibold text-brand hover:bg-tint; }
-  .field { @apply mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2; }
-  .panel { @apply rounded-lg border border-slate-300 bg-white p-5; }
+
+@theme {
+  --color-brand: #163832;
+  --color-brand-dark: #0f2924;
+  --color-tint: #edf5f1;
+  --color-warn: #b45309;
+  --color-crit: #b91c1c;
+  --color-ok: #047857;
+  --shadow-soft: 0 18px 50px rgba(15, 41, 36, 0.08);
+  --shadow-panel: 0 10px 30px rgba(15, 41, 36, 0.06);
 }
 
-@layer base { h1, h2 { @apply tracking-tight text-balance; } summary { @apply cursor-pointer; } input[type="checkbox"] { @apply size-4 accent-brand; } input[type="file"]::file-selector-button { @apply mr-3 cursor-pointer rounded border border-brand bg-white px-3 py-1.5 font-semibold text-brand; } }
-@layer components {
-  .btn, .btn-alt { @apply inline-flex min-h-11 items-center justify-center text-center transition-colors; }
-  .panel { @apply rounded-xl p-5 sm:p-6; }
-  .sheet { @apply overflow-hidden rounded-xl border border-slate-300 border-t-4 border-t-brand bg-white; }
-  .stamp { @apply h-fit w-20 shrink-0 -rotate-3 rounded border-2 py-1 text-center text-sm font-extrabold; }
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-[#f7faf8] text-slate-900 antialiased;
+  }
+  ::selection {
+    background: #bbded2;
+    color: #0f2924;
+  }
+  :focus-visible {
+    outline: 3px solid #d97706;
+    outline-offset: 3px;
+  }
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  summary,
+  select,
+  input[type="file"] {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #94a3b8;
+  }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+@layer components {
+  .btn {
+    @apply rounded-lg bg-brand px-4 py-3 font-bold text-white shadow-sm transition duration-200 hover:-translate-y-px hover:bg-brand-dark hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none;
+  }
+  .btn-alt {
+    @apply rounded-lg border border-slate-300 bg-white px-4 py-3 font-bold text-brand shadow-sm transition duration-200 hover:border-emerald-700 hover:bg-tint active:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .field {
+    @apply mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-700/10;
+  }
+  .panel {
+    @apply rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[var(--shadow-panel)];
+  }
+  .eyebrow {
+    @apply text-xs font-extrabold uppercase tracking-[0.16em] text-emerald-800;
+  }
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight text-balance;
+  }
+  summary {
+    @apply cursor-pointer;
+  }
+  input[type="checkbox"] {
+    @apply size-4 accent-brand;
+  }
+  input[type="file"]::file-selector-button {
+    @apply mr-3 cursor-pointer rounded border border-brand bg-white px-3 py-1.5 font-semibold text-brand;
+  }
+}
+
+@layer components {
+  .btn,
+  .btn-alt {
+    @apply inline-flex min-h-11 items-center justify-center text-center;
+  }
+  .panel {
+    @apply p-5 sm:p-6;
+  }
+  .sheet {
+    @apply overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-brand bg-white shadow-[var(--shadow-panel)];
+  }
+  .stamp {
+    @apply h-fit w-20 shrink-0 rounded-lg border-2 py-1.5 text-center text-sm font-extrabold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

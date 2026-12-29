@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, FileCheck2, ShieldCheck } from "lucide-react";
 import { api } from "@/components/api";
 import { Header } from "@/components/layout/Header";
 import { DisclaimerBanner } from "@/components/layout/DisclaimerBanner";
@@ -51,20 +50,20 @@ export default function Home() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-        <section className="grid items-start gap-8 lg:grid-cols-[0.85fr_1.15fr]">
-          <div className="space-y-4">
-            <p className="text-sm font-bold uppercase tracking-wider text-emerald-800">Mulai pemeriksaan</p>
-            <h1 className="text-4xl font-extrabold leading-tight text-brand sm:text-5xl">Periksa dokumen batch sebelum diterbitkan</h1>
+      <main className="mx-auto max-w-7xl space-y-8 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+        <section className="grid items-start gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="lg:sticky lg:top-28">
+            <p className="eyebrow">Mulai pemeriksaan</p>
+            <h1 className="mt-3 text-4xl font-extrabold leading-[1.05] text-brand sm:text-5xl">Periksa dokumen batch sebelum diterbitkan</h1>
             <p className="max-w-xl text-lg leading-7 text-slate-700">
               Pilih skenario fiktif untuk mencoba alur, atau unggah tiga dokumen untuk batch Anda. AI membantu membaca; temuan perlu ditinjau dan keputusan akhir tetap pada penanggung jawab mutu.
             </p>
             <div className="flex flex-wrap gap-4">
-              <Link href="/dokumen" className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand underline underline-offset-4">
-                Panduan dokumen<FileCheck2 size={17} aria-hidden="true" />
+              <Link href="/dokumen" className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+                Panduan dokumen
               </Link>
-              <Link href="/alur" className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand underline underline-offset-4">
-                Lihat tahapan<ArrowRight size={17} aria-hidden="true" />
+              <Link href="/alur" className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+                Lihat tahapan
               </Link>
             </div>
           </div>
@@ -115,8 +114,7 @@ export default function Home() {
             </ul>
           )}
         </section>
-        <p className="flex items-start gap-2 text-xs leading-5 text-slate-600">
-          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+        <p className="text-xs leading-5 text-slate-600">
           Hasil pemeriksaan adalah bantuan pra-audit, bukan sertifikasi atau jaminan keamanan pangan.
         </p>
       </main>

@@ -40,30 +40,33 @@ export function AppSidebar({ context }: { context: AuthContext }) {
   }
 
   return (
-    <aside className="border-b border-emerald-950 bg-brand text-white lg:min-h-screen lg:border-b-0 lg:border-r lg:border-emerald-950">
-      <div className="flex flex-col gap-4 p-4 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:p-5">
-        <Link href={context.isPlatformAdmin ? "/admin" : "/dashboard"} className="text-xl font-extrabold tracking-tight">PanenBukti</Link>
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{context.profile.full_name}</p>
-          <p className="truncate text-xs text-emerald-100">{context.profile.email}</p>
+    <aside className="border-b border-emerald-950/20 bg-[#12352e] text-white lg:min-h-screen lg:border-b-0 lg:border-r lg:border-emerald-950/30">
+      <div className="flex flex-col gap-4 p-3 sm:p-4 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto lg:p-5">
+        <Link href={context.isPlatformAdmin ? "/admin" : "/dashboard"} className="flex items-center gap-2.5 px-1 text-xl font-extrabold tracking-tight">
+          PanenBukti
+        </Link>
+        <div className="hidden min-w-0 rounded-xl border border-white/10 bg-white/[0.055] p-3 lg:block">
+          <p className="truncate text-sm font-bold">{context.profile.full_name}</p>
+          <p className="truncate text-xs text-emerald-100/80">{context.profile.email}</p>
           <div className="mt-2"><RoleBadge role={context.role} /></div>
         </div>
         {!context.isPlatformAdmin && (
-          <div className="rounded-lg bg-emerald-950/40 p-3">
-            <p className="truncate text-sm font-semibold">{context.organization?.name ?? "Belum ada organisasi aktif"}</p>
+          <div className="rounded-xl border border-white/10 bg-emerald-950/30 p-3">
+            <p className="truncate text-sm font-bold">{context.organization?.name ?? "Belum ada organisasi aktif"}</p>
             <OrgSwitcher memberships={context.memberships} activeOrgId={context.profile.active_org_id} />
           </div>
         )}
-        <nav aria-label="Navigasi utama" className="flex gap-2 overflow-x-auto lg:flex-col">
-          {links.map((link) => {
-            const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-            return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold ${active ? "bg-white text-brand" : "text-emerald-50 hover:bg-emerald-950/50"}`}>{link.label}</Link>;
+        <nav aria-label="Navigasi utama" className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+          {links.map(({ href, label }) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-sm font-bold ${active ? "bg-white text-brand shadow-sm" : "text-emerald-50 hover:bg-white/10"}`}>{label}</Link>;
           })}
-          {context.activeMembership && context.activeMembership.role !== "qa_approver" && <Link href="/" className="shrink-0 rounded-md px-3 py-2 text-sm font-semibold text-emerald-50 hover:bg-emerald-950/50">Pra-audit</Link>}
+          {context.activeMembership && context.activeMembership.role !== "qa_approver" && <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-sm font-bold text-emerald-50 hover:bg-white/10">Pra-audit</Link>}
         </nav>
         {context.organization?.status === "SUSPENDED" && <p role="alert" className="rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-950">Organisasi ditangguhkan. Hubungi admin platform untuk bantuan.</p>}
         {error && <p role="alert" className="text-sm text-amber-100">{error}</p>}
-        <button type="button" className="btn-alt w-full !border-white !bg-transparent !text-white hover:!bg-emerald-950/50" onClick={logout} disabled={busy}>{busy ? "Keluar..." : "Keluar"}</button>
+        <button type="button" className="flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-white/20 px-3 text-sm font-bold text-white lg:hidden" onClick={logout} disabled={busy}>{busy ? "Keluar..." : "Keluar"}</button>
+        <button type="button" className="mt-auto hidden min-h-11 w-full items-center justify-center rounded-lg border border-white/20 text-sm font-bold text-white transition hover:bg-white/10 lg:flex" onClick={logout} disabled={busy}>{busy ? "Keluar..." : "Keluar"}</button>
       </div>
     </aside>
   );

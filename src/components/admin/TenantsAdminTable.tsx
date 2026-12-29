@@ -71,7 +71,7 @@ export function TenantsAdminTable({ readOnly }: { readOnly: boolean }) {
       {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-crit" role="alert">{error}</p>}
       {notice && <p className="mt-3 rounded bg-emerald-50 p-3 text-sm text-emerald-900" role="status">{notice}</p>}
       {loading && <p className="mt-4 text-sm" role="status">Memuat organisasi...</p>}
-      {!loading && !error && tenants.length === 0 && <p className="mt-4 text-sm">Belum ada organisasi.</p>}
+      {!loading && !error && tenants.length === 0 && <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">Belum ada organisasi.</p>}
       {tenants.length > 0 && (
         <div className="mt-4 space-y-3">
           {tenants.map((tenant) => (

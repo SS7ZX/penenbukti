@@ -33,7 +33,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label htmlFor="login-email" className="font-semibold">Email</label>
-        <input id="login-email" className="field" name="email" type="email" autoComplete="email" required maxLength={254} />
+        <input id="login-email" className="field" name="email" type="email" inputMode="email" autoComplete="email" spellCheck={false} required maxLength={254} />
       </div>
       <div>
         <label htmlFor="login-password" className="font-semibold">Kata sandi</label>

@@ -8,8 +8,8 @@ export const PassportPublicCard = ({ p }: { p: PublicPayload }) => {
   const allergens = p.declared_allergens.join(", ").replaceAll("_", " ");
   // Both sides are YYYY-MM-DD in WIB, so string comparison is safe.
   const expired = p.expiry_date < new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-  return (<article className="sheet space-y-4 p-5">
-    <header><h1 className="text-3xl font-extrabold text-brand">{p.product_name}</h1><p>{p.producer_name}</p></header>
+  return (<article className="sheet space-y-4 p-5 sm:p-6">
+    <header><h1 className="text-3xl font-extrabold text-brand">{p.product_name}</h1><p className="mt-1 text-slate-600">{p.producer_name}</p></header>
     {expired && <p role="alert" className="rounded-lg bg-red-50 p-3 font-bold text-crit">Sudah lewat tanggal kedaluwarsa. Jangan diterima.</p>}
     <p className={`rounded-lg border-2 p-4 text-lg font-bold ${allergens ? "border-warn bg-amber-50 text-warn" : "border-ok bg-emerald-50 text-ok"}`}>{allergens ? `Mengandung alergen: ${allergens}` : "Tidak terdeteksi alergen mayor"}</p>
     <dl className="text-sm"><Fact k="Baik digunakan sampai" v={formatDateWIB(p.expiry_date)} /><Fact k="Diproduksi" v={formatDateWIB(p.production_date)} /><Fact k="Kode lot" v={p.lot_code} /><Fact k="Penyimpanan" v={p.storage_instructions} /><Fact k="Sertifikat pemasok berlaku sampai" v={formatDateWIB(p.certificate_summary.valid_until)} /><Fact k="Disetujui oleh" v={`${p.qa_approver_name}, ${formatDateWIB(p.approved_at)}`} /></dl>

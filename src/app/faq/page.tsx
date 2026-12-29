@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight } from "lucide-react";
 import { GuideCTA, MarketingLayout, PageIntro } from "@/components/marketing/MarketingLayout";
 import { faqs } from "@/components/marketing/content";
 import { createMarketingMetadata } from "@/components/marketing/metadata";
@@ -24,12 +23,11 @@ export default function FaqPage() {
           <div className="space-y-3">
             {faqs.map(({ question, answer, href, linkLabel }) => (
               <details key={question} className="group rounded-xl border border-emerald-950/10 bg-white p-5">
-                <summary className="flex list-none items-center justify-between gap-4 font-bold text-slate-900">
+                <summary className="font-bold text-slate-900">
                   {question}
-                  <ChevronRight size={18} className="shrink-0 text-brand transition-transform group-open:rotate-90" aria-hidden="true" />
                 </summary>
                 <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">{answer}</p>
-                {href && linkLabel && <Link href={href} className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-bold text-brand underline underline-offset-4">{linkLabel}<ChevronRight size={16} aria-hidden="true" /></Link>}
+                {href && linkLabel && <Link href={href} className="mt-3 inline-flex min-h-10 items-center text-sm font-bold text-brand underline underline-offset-4">{linkLabel}</Link>}
               </details>
             ))}
           </div>

@@ -38,7 +38,7 @@ export function UploadDropzone({ onSubmit, busy }: { onSubmit: (data: FormData) 
       }}
     >
       <div>
-        <h2 className="text-lg font-bold text-brand">Pilih berkas untuk setiap jenis dokumen</h2>
+        <h2 className="text-xl font-extrabold text-brand">Pilih berkas untuk setiap jenis dokumen</h2>
         <p id="upload-requirements" className="mt-1 text-sm leading-6 text-slate-600">PDF, JPG, PNG, atau WebP · Maksimal 5 MB per berkas</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -51,7 +51,7 @@ export function UploadDropzone({ onSubmit, busy }: { onSubmit: (data: FormData) 
             >
               <strong className="block">{label}</strong>
               <span className="mt-1 block break-all text-sm">{files[slot]?.name ?? "Pilih atau seret berkas ke sini"}</span>
-              <span className="mt-2 block text-xs font-semibold text-brand">{files[slot] ? "Pilih berkas lain" : "Pilih berkas"}</span>
+              <span className="mt-2 block text-xs font-bold text-brand">{files[slot] ? "Siap diproses" : "Pilih berkas"}</span>
               <input
                 type="file"
                 className="sr-only"
@@ -66,8 +66,8 @@ export function UploadDropzone({ onSubmit, busy }: { onSubmit: (data: FormData) 
               />
             </label>
             {files[slot] && (
-              <button type="button" className="min-h-9 text-sm font-semibold text-slate-700 underline underline-offset-4" disabled={busy} onClick={() => remove(slot)}>
-                Hapus berkas {label.toLowerCase()}
+              <button type="button" className="min-h-9 text-sm font-bold text-slate-700 underline underline-offset-4" disabled={busy} onClick={() => remove(slot)}>
+                Hapus berkas
               </button>
             )}
           </div>
