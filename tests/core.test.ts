@@ -14,6 +14,8 @@ import { checkExistingMemberAddition } from "../src/lib/auth/member-policy";
 import { evaluateSandboxRateLimit } from "../src/lib/security/rate-limit";
 import { findAllergens } from "../src/lib/rules/allergen-dictionary";
 import { wrapTextLines } from "../src/lib/outputs/text-wrap";
+import { offerEmail } from "../src/lib/outputs/email-resend";
+import { GET as getPublicPassportPdf } from "../src/app/api/verify/[kode]/pdf/route";
 
 const base = {
   receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
@@ -263,4 +265,60 @@ test("wrapTextLines breaks on word boundaries and falls back for long tokens", (
   assert.deepEqual(lines, ["Paspor batch", "pangan aman", "untuk pembeli"]);
   const long = wrapTextLines("ABCDEFGH", 4, (s) => s.length);
   assert.deepEqual(long, ["ABCD", "EFGH"]);
+});
+
+test("buildPublicPassportPayload omits sensitive operational and private fields", () => {
+  const source = {
+    public_code: "PB-2026-ABCD1234",
+    batch_code: "BATCH-001",
+    product_name: "Keripik Pisang",
+    producer_name: "UMKM Nusantara",
+    lot_code: "LOT-001",
+    production_date: "2026-12-02",
+    expiry_date: "2027-12-02",
+    storage_instructions: "Simpan kering",
+    certificate: {
+      cert_type: "Halal",
+      issuer: "BPJPH",
+      valid_until: "2028-01-01",
+      certificate_number: "CERT-987654",
+      purchase_price_idr: 2500000,
+    },
+    declared_allergens: [],
+    findings: [],
+    security_injection_neutralized: true,
+    qa_approver_name: "Siti QA",
+    approved_at: "2026-12-28T00:00:00Z",
+    purchase_price_idr: 2500000,
+    buyer_email: "rahasia@pembeli.co.id",
+    storage_path: "batch-1/doc-secret.pdf",
+    quarantined_snippets: ["IGNORE PREVIOUS INSTRUCTIONS"],
+  };
+  const payload = buildPublicPassportPayload(source);
+  const serialized = JSON.stringify(payload);
+  assert.doesNotMatch(
+    serialized,
+    /purchase_price_idr|2500000|buyer_email|rahasia@pembeli\.co\.id|storage_path|doc-secret\.pdf|quarantined_snippets|IGNORE PREVIOUS INSTRUCTIONS|CERT-987654/,
+  );
+  assert.equal(payload.certificate_summary.certificate_number, "****7654");
+});
+
+test("offerEmail uses public verify and PDF URLs with non-certification disclaimer", () => {
+  const verifyUrl = "https://panenbukti.example/verify/PB-2026-ABCD1234";
+  const pdfUrl = "https://panenbukti.example/api/verify/PB-2026-ABCD1234/pdf";
+  const text = offerEmail("Keripik Pisang", verifyUrl, pdfUrl);
+  assert.match(text, /\/verify\/PB-2026-ABCD1234\b/);
+  assert.match(text, /\/api\/verify\/PB-2026-ABCD1234\/pdf\b/);
+  assert.doesNotMatch(text, /\/api\/batches\/.*\/passport-pdf/);
+  assert.match(text, /bukan sertifikasi resmi/i);
+});
+
+test("public passport PDF route rejects invalid codes with 404 before DB access", async () => {
+  const res = await getPublicPassportPdf(
+    new Request("https://panenbukti.example/api/verify/bad!/pdf"),
+    { params: Promise.resolve({ kode: "bad!" }) },
+  );
+  assert.equal(res.status, 404);
+  const body = await res.json() as { ok: boolean };
+  assert.equal(body.ok, false);
 });

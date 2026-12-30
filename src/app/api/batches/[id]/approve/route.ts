@@ -9,6 +9,7 @@ import { generatePassportPdf } from "@/lib/outputs/pdf-generator";
 import { qrDataUrl } from "@/lib/outputs/qr-generator";
 import { offerEmail, sendEmail } from "@/lib/outputs/email-resend";
 import { findAllergens } from "@/lib/rules/allergen-dictionary";
+import { assertTransition } from "@/lib/rules/state-machine";
 import { appUrl } from "@/lib/config/env";
 import { logError } from "@/lib/utils/logger";
 import { resolveBatchAccess } from "@/lib/auth/session";
@@ -70,6 +71,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         ? "org_owner"
         : "qa_approver";
     const selfApproved = !access.isSandbox && access.role === "org_owner";
+    assertTransition(batch.status, "PUBLISHED");
     const inserted = await db.from("published_passports").insert({
       batch_id: id,
       org_id: access.authContext?.activeMembership?.org_id ?? null,
@@ -112,11 +114,30 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         const path = `${publicCode}.pdf`;
         const up = await db.storage.from("passport-pdfs").upload(path, pdf, { contentType: "application/pdf" });
         if (up.error) throw new Error(up.error.message);
+        try {
+          const { error } = await db.from("published_passports").update({ pdf_storage_path: path }).eq("public_code", publicCode);
+          if (error) logError("passport-pdf-path-update", new Error(error.message));
+        } catch (e) {
+          logError("passport-pdf-path-update", e);
+        }
       });
       await run("publish_qr_snapshot", "Menerbitkan halaman verifikasi QR", () => qrDataUrl(`${base}/verify/${publicCode}`));
-      await run("send_buyer_email", "Menyiapkan email penawaran", async () => {
-        await sendEmail(batch.buyer_email, `Paspor batch ${payload.product_name}`, offerEmail(payload.product_name, `${base}/verify/${publicCode}`, `${base}/api/batches/${id}/passport-pdf`));
-      });
+      if (batch.buyer_email) {
+        const buyerEmail = batch.buyer_email;
+        await run("send_buyer_email", "Menyiapkan email penawaran", async () => {
+          const mail = await sendEmail(
+            buyerEmail,
+            `Paspor batch ${payload.product_name}`,
+            offerEmail(payload.product_name, `${base}/verify/${publicCode}`, `${base}/api/verify/${publicCode}/pdf`),
+          );
+          try {
+            const { error } = await db.from("published_passports").update({ email_delivery_status: mail.status }).eq("public_code", publicCode);
+            if (error) logError("passport-email-status-update", new Error(error.message));
+          } catch (e) {
+            logError("passport-email-status-update", e);
+          }
+        });
+      }
     } catch (e) { logError("publish-side-effects", e); }
     return ok({ public_code: publicCode });
   });
