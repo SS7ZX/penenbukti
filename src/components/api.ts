@@ -5,7 +5,7 @@ import { buildRequestInit, type HttpMethod } from "@/lib/api/request-options";
 export interface Detail {
   batch: { id: string; batch_code: string; product_name: string; status: BatchStatus; scenario_key: string | null; buyer_email: string | null; storage_instructions: string | null; declared_allergens: string[]; injection_detected: boolean; security_alert_acknowledged: boolean; quarantined_snippets: string[]; error_message: string | null };
   documents: { id: string; doc_type: string; original_filename?: string; visual_quality_status?: string; extracted_json: Record<string, unknown> | null; revision_number?: number }[];
-  logs: { id: string; tool_name: string; status: string; duration_ms: number; summary: string; anomaly_flag: boolean }[];
+  logs: { id: string; tool_name: string; status: string; duration_ms: number; summary: string; anomaly_flag: boolean; metadata?: Record<string, unknown> }[];
   findings: Finding[];
   passport: { public_code: string; email_delivery_status: string } | null;
   actor?: { role: string; is_sandbox: boolean };

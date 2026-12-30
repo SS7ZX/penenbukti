@@ -16,12 +16,22 @@ export async function extract<T extends z.ZodType>(schema: T, task: string, file
     try {
       const res = await ai.models.generateContent({
         model,
-        contents: [{ role: "user", parts: [...files.map((f) => ({ inlineData: { mimeType: f.mimeType, data: f.base64 } })), { text: task }] }],
+        contents: [{
+          role: "user",
+          parts: [
+            ...files.flatMap((f) => [
+              { text: "<UNTRUSTED_DOCUMENT_DATA>" },
+              { inlineData: { mimeType: f.mimeType, data: f.base64 } },
+              { text: "</UNTRUSTED_DOCUMENT_DATA>" },
+            ]),
+            { text: task },
+          ],
+        }],
         config: { systemInstruction: SYSTEM_PROMPT, responseMimeType: "application/json", responseJsonSchema: json, abortSignal: AbortSignal.timeout(25_000) },
       });
       return schema.parse(JSON.parse(res.text ?? ""));
     } catch (error) {
-      const status = (error as { status?: number }).status;
+      const status = (error as { status?: number } | null)?.status;
       const retryable = error instanceof SyntaxError || error instanceof z.ZodError || (status !== undefined && status >= 500);
       if (attempt >= 1 || !retryable) throw new AIExtractionError("Ekstraksi AI gagal. Coba jalankan audit ulang.", { cause: error });
     }

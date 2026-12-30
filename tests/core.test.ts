@@ -12,6 +12,8 @@ import { buildRequestInit } from "../src/lib/api/request-options";
 import { checkClarifyPermissions } from "../src/lib/rules/clarify-policy";
 import { checkExistingMemberAddition } from "../src/lib/auth/member-policy";
 import { evaluateSandboxRateLimit } from "../src/lib/security/rate-limit";
+import { findAllergens } from "../src/lib/rules/allergen-dictionary";
+import { wrapTextLines } from "../src/lib/outputs/text-wrap";
 
 const base = {
   receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
@@ -243,4 +245,22 @@ test("evaluateSandboxRateLimit blocks session, IP, and global exhaustion", () =>
   assert.equal(evaluateSandboxRateLimit({ sessionCount: 15, ipCount: 0, globalCount: 15 }).allowed, false);
   assert.equal(evaluateSandboxRateLimit({ sessionCount: 0, ipCount: 20, globalCount: 20 }).allowed, false);
   assert.equal(evaluateSandboxRateLimit({ sessionCount: 0, ipCount: 0, globalCount: 100 }).allowed, false);
+});
+
+test("allergen dictionary distinguishes plant lookalikes without dropping peanuts", () => {
+  assert.deepEqual(findAllergens("mentega kakao"), []);
+  assert.deepEqual(findAllergens("susu kedelai"), ["kedelai"]);
+  assert.deepEqual(findAllergens("susu almond"), ["kacang_pohon"]);
+  assert.deepEqual(findAllergens("mentega kacang"), ["kacang_tanah"]);
+  assert.deepEqual(findAllergens("mentega kacang mede"), ["kacang_pohon"]);
+  assert.deepEqual(findAllergens("mentega kacang tanah"), ["kacang_tanah"]);
+  assert.deepEqual(findAllergens("mentega"), ["susu"]);
+  assert.deepEqual(findAllergens("susu sapi"), ["susu"]);
+});
+
+test("wrapTextLines breaks on word boundaries and falls back for long tokens", () => {
+  const lines = wrapTextLines("Paspor batch pangan aman untuk pembeli", 14, (s) => s.length);
+  assert.deepEqual(lines, ["Paspor batch", "pangan aman", "untuk pembeli"]);
+  const long = wrapTextLines("ABCDEFGH", 4, (s) => s.length);
+  assert.deepEqual(long, ["ABCD", "EFGH"]);
 });

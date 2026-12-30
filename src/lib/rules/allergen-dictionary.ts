@@ -14,6 +14,11 @@ export type Allergen = keyof typeof PATTERNS;
 /** Returns every canonical allergen mentioned in the text. */
 export function findAllergens(text: string): Allergen[] {
   // Plant-based names that are not dairy.
-  const clean = text.toLowerCase().replace(/\bmentega (kakao|kacang)/g, "$1").replace(/\bsusu (kedelai|almond)/g, "$1");
+  const clean = text
+    .toLowerCase()
+    .replace(/\bmentega kakao\b/g, "kakao")
+    .replace(/\bmentega kacang(?=\s+(mede|mete|pohon|almond|kenari)\b)/g, "kacang")
+    .replace(/\bmentega kacang\b/g, "kacang tanah")
+    .replace(/\bsusu (kedelai|almond)\b/g, "$1");
   return (Object.keys(PATTERNS) as Allergen[]).filter((key) => PATTERNS[key].test(clean));
 }
