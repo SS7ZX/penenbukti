@@ -9,6 +9,7 @@ import { SCENARIOS } from "@/lib/scenarios/definitions";
 import { resolveBatchAccess } from "@/lib/auth/session";
 import { canPerform } from "@/lib/auth/permissions";
 import { recordSecurityAudit } from "@/lib/auth/audit-log";
+import { checkClarifyPermissions } from "@/lib/rules/clarify-policy";
 
 const FIELDS = ["supplier_name", "material_name", "lot_code", "purchase_date", "product_name", "batch_lot_ref", "production_date", "expiry_date", "certificate_number", "valid_until"] as const;
 const Body = z.strictObject({
@@ -27,23 +28,34 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       throw new HttpError(403, "FORBIDDEN", "Peran Anda tidak dapat mengubah klarifikasi batch.");
     }
     const db = createServiceClient();
-    const batch = must(await db.from("batches").select("status,scenario_key").eq("id", id).maybeSingle());
+    const batch = must(await db.from("batches").select("status,scenario_key,declared_allergens,security_alert_acknowledged").eq("id", id).maybeSingle());
     if (batch.status !== "BLOCKED_NEEDS_CLARIFICATION") throw new HttpError(409, "Klarifikasi hanya untuk batch yang tertahan.");
     let uploads: Upload[] = [];
     if (req.headers.get("content-type")?.includes("multipart/form-data")) {
       uploads = await readUploads(await req.formData());
       if (!uploads.length) throw new HttpError(400, "Pilih minimal satu berkas revisi.");
     } else {
-      const { overrides = [], use_scenario_revision, ...meta } = Body.parse(await jsonBody(req));
-      if (meta.declared_allergens && !canPerform(access.role, "batch:ack_allergen", {
-        allowOwnerSelfApprove: access.allowOwnerSelfApprove, isSandbox: access.isSandbox,
-      }).allowed) {
-        throw new HttpError(403, "FORBIDDEN", "Hanya QA Approver yang dapat mengonfirmasi alergen.");
+      const { overrides = [], use_scenario_revision, declared_allergens, security_alert_acknowledged, buyer_email, storage_instructions } = Body.parse(await jsonBody(req));
+      const perm = checkClarifyPermissions({
+        role: access.role,
+        allowOwnerSelfApprove: access.allowOwnerSelfApprove,
+        isSandbox: access.isSandbox,
+        currentDeclaredAllergens: Array.isArray(batch.declared_allergens) ? batch.declared_allergens : [],
+        currentSecurityAck: batch.security_alert_acknowledged === true,
+        nextDeclaredAllergens: declared_allergens,
+        nextSecurityAck: security_alert_acknowledged,
+      });
+      if (!perm.allowed) {
+        throw new HttpError(403, perm.code ?? "FORBIDDEN", perm.message ?? "Tindakan tidak diizinkan.");
       }
-      if (meta.security_alert_acknowledged === true && !canPerform(access.role, "batch:ack_injection", {
-        allowOwnerSelfApprove: access.allowOwnerSelfApprove, isSandbox: access.isSandbox,
-      }).allowed) {
-        throw new HttpError(403, "FORBIDDEN", "Hanya QA Approver yang dapat mengakui peringatan keamanan.");
+      const metaToUpdate: Record<string, unknown> = {};
+      if (buyer_email !== undefined) metaToUpdate.buyer_email = buyer_email;
+      if (storage_instructions !== undefined) metaToUpdate.storage_instructions = storage_instructions;
+      if (perm.shouldUpdateAllergens && declared_allergens !== undefined) {
+        metaToUpdate.declared_allergens = [...new Set(declared_allergens)].sort();
+      }
+      if (perm.shouldAckInjection) {
+        metaToUpdate.security_alert_acknowledged = true;
       }
       if (use_scenario_revision) {
         if (batch.scenario_key !== "s2") throw new HttpError(400, "Berkas revisi hanya tersedia untuk skenario 2.");
@@ -59,8 +71,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         const saved = await db.from("batch_documents").update({ extracted_json: { ...json, [o.field]: o.value, human_verified: [...new Set([...(json.human_verified ?? []), o.field])] } }).eq("id", o.document_id).eq("batch_id", id);
         if (saved.error) throw new Error(saved.error.message);
       }
-      if (Object.keys(meta).length) must(await db.from("batches").update(meta).eq("id", id).select("id"));
-      if (meta.security_alert_acknowledged === true) {
+      if (Object.keys(metaToUpdate).length > 0) must(await db.from("batches").update(metaToUpdate).eq("id", id).select("id"));
+      if (perm.shouldAckInjection) {
         await recordSecurityAudit({
           orgId: access.authContext?.activeMembership?.org_id,
           actorUserId: access.authContext?.user.id,

@@ -9,6 +9,8 @@ import { sha256, verifySha256 } from "../src/lib/security/sha256";
 import { verifyMidtransSignature } from "../src/lib/outputs/midtrans";
 import { canPerform } from "../src/lib/auth/permissions";
 import { buildRequestInit } from "../src/lib/api/request-options";
+import { checkClarifyPermissions } from "../src/lib/rules/clarify-policy";
+import { checkExistingMemberAddition } from "../src/lib/auth/member-policy";
 
 const base = {
   receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
@@ -73,4 +75,163 @@ test("buildRequestInit picks safe HTTP methods and headers", () => {
   assert.equal(upload.method, "POST");
   assert.equal(upload.headers, undefined);
   assert.equal(upload.body, form);
+});
+
+test("checkClarifyPermissions enforces RBAC only on actual allergen/ack changes", () => {
+  // 1. operator updates metadata only (no allergen/ack fields)
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: false,
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 2. operator sends unchanged empty or reordered/duplicate allergen array
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: false,
+      nextDeclaredAllergens: [],
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: ["kacang_tanah", "kedelai"],
+      currentSecurityAck: false,
+      nextDeclaredAllergens: ["kedelai", "kacang_tanah", "kedelai"],
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 3. operator sends already-true security ack (no change)
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: true,
+      nextSecurityAck: true,
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 4. operator changes declared allergens -> FORBIDDEN
+  const allergenDenied = checkClarifyPermissions({
+    role: "operator",
+    allowOwnerSelfApprove: false,
+    isSandbox: false,
+    currentDeclaredAllergens: [],
+    currentSecurityAck: false,
+    nextDeclaredAllergens: ["kacang_tanah"],
+  });
+  assert.equal(allergenDenied.allowed, false);
+  assert.equal(allergenDenied.code, "FORBIDDEN");
+  assert.equal(allergenDenied.shouldUpdateAllergens, false);
+  assert.equal(allergenDenied.shouldAckInjection, false);
+
+  // 5. operator tries to acknowledge injection -> FORBIDDEN
+  const ackDenied = checkClarifyPermissions({
+    role: "operator",
+    allowOwnerSelfApprove: false,
+    isSandbox: false,
+    currentDeclaredAllergens: [],
+    currentSecurityAck: false,
+    nextSecurityAck: true,
+  });
+  assert.equal(ackDenied.allowed, false);
+  assert.equal(ackDenied.code, "FORBIDDEN");
+  assert.equal(ackDenied.shouldUpdateAllergens, false);
+  assert.equal(ackDenied.shouldAckInjection, false);
+
+  // operator sending false when already true must not trigger update
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: true,
+      nextSecurityAck: false,
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 6. qa_approver, sandbox_guest (isSandbox: true), and org_owner (allowOwnerSelfApprove: true) allowed
+  for (const actor of [
+    { role: "qa_approver" as const, allowOwnerSelfApprove: false, isSandbox: false },
+    { role: "sandbox_guest" as const, allowOwnerSelfApprove: false, isSandbox: true },
+    { role: "org_owner" as const, allowOwnerSelfApprove: true, isSandbox: false },
+  ]) {
+    assert.deepEqual(
+      checkClarifyPermissions({
+        ...actor,
+        currentDeclaredAllergens: [],
+        currentSecurityAck: false,
+        nextDeclaredAllergens: ["kacang_tanah"],
+        nextSecurityAck: true,
+      }),
+      { allowed: true, shouldUpdateAllergens: true, shouldAckInjection: true },
+    );
+  }
+
+  // org_owner without self-approve stays forbidden on changes
+  assert.equal(
+    checkClarifyPermissions({
+      role: "org_owner",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: false,
+      nextDeclaredAllergens: ["kacang_tanah"],
+    }).allowed,
+    false,
+  );
+});
+
+test("checkExistingMemberAddition protects platform admins and cross-org accounts", () => {
+  const adminRes = checkExistingMemberAddition({
+    isPlatformAdmin: true,
+    alreadyInOrg: false,
+    hasMembershipInOtherOrg: false,
+  });
+  assert.equal(adminRes.allowed, false);
+  assert.equal(adminRes.status, 403);
+
+  const otherOrgRes = checkExistingMemberAddition({
+    isPlatformAdmin: false,
+    alreadyInOrg: false,
+    hasMembershipInOtherOrg: true,
+  });
+  assert.equal(otherOrgRes.allowed, false);
+  assert.equal(otherOrgRes.status, 409);
+
+  assert.deepEqual(
+    checkExistingMemberAddition({
+      isPlatformAdmin: false,
+      alreadyInOrg: true,
+      hasMembershipInOtherOrg: false,
+    }),
+    { allowed: true },
+  );
+
+  assert.deepEqual(
+    checkExistingMemberAddition({
+      isPlatformAdmin: false,
+      alreadyInOrg: false,
+      hasMembershipInOtherOrg: false,
+    }),
+    { allowed: true },
+  );
 });
