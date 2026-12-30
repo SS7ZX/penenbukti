@@ -24,7 +24,7 @@ PanenBukti v2 menggunakan **Google Gemini API** melalui SDK resmi `@google/genai
 
 | Nama Alat | Peran (`brainstorming` / `dokumentasi` / `debugging` / `refactoring` / lainnya) | Bagian yang Dibantu | Status Verifikasi Manusia |
 |---|---|---|---|
-| `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT — contoh: isi nama alat AI yang dipakai tim]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` | Seluruh kode, skema basis data, aturan kepatuhan, dan pengujian ditinjau, dijalankan, serta diverifikasi oleh tim pengembang melalui `npm test`, `npm run lint`, `npx tsc --noEmit`, dan `npm run build`. |
+| `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT — contoh: isi nama alat AI yang dipakai tim]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` |
 | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT — tambah baris jika tim memakai lebih dari satu alat]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` | `[KONFIRMASI & LENGKAPI OLEH TIM SEBELUM SUBMIT]` |
 
 ---

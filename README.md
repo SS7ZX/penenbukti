@@ -118,10 +118,10 @@ Salin `.env.example` menjadi `.env.local` dan lengkapi variabel berikut:
 | `SUPABASE_SERVICE_ROLE_KEY` | Wajib (Server-only) | Service role key Supabase. Jangan pernah diekspos ke klien atau di-commit. |
 | `GEMINI_API_KEY` | Wajib (Server-only) | API key Google Gemini untuk ekstraksi dokumen. |
 | `GEMINI_MODEL` | Wajib | Nama model Gemini yang digunakan (misalnya model flash/pro yang aktif di akun Gemini Anda). |
-| `SANDBOX_SESSION_SECRET` | Wajib di production | Secret penandatangan cookie sesi sandbox terisolasi (disarankan minimal 32 karakter acak di production). |
+| `SANDBOX_SESSION_SECRET` | Wajib saat `NODE_ENV=production` | Secret penandatangan cookie sesi sandbox terisolasi. Jika diisi (di semua environment, lokal maupun production), nilainya wajib minimal 32 karakter atau aplikasi akan melempar error. |
 | `DEMO_MODE_ENABLED` | Opsional (`true`/`false`) | Mengaktifkan tombol login akun demo pada antarmuka masuk. |
 | `DEMO_ADMIN_READONLY` | Opsional (`true`/`false`) | Menjaga akun admin demo dalam mode baca-saja (*read-only*). |
-| `DEMO_SEED_PASSWORD` | Opsional (wajib saat seed demo) | Kata sandi untuk akun demo yang disiapkan oleh `npm run seed:auth`. Jangan pernah ditulis ke repositori. |
+| `DEMO_SEED_PASSWORD` | Wajib saat `DEMO_MODE_ENABLED=true` atau saat seeding | Kata sandi akun demo; wajib tersedia baik saat menjalankan seed demo maupun di runtime aplikasi ketika `DEMO_MODE_ENABLED=true` (`POST /api/auth/demo-login`). Jangan pernah ditulis ke repositori. |
 | `APP_IP_HASH_SALT` | Opsional | Salt tambahan untuk hashing alamat IP pada log keamanan & rate limit. |
 | `MIDTRANS_SERVER_KEY` | Opsional | Server key Midtrans Sandbox. |
 | `MIDTRANS_CLIENT_KEY` | Opsional | Client key Midtrans Sandbox. |
@@ -150,8 +150,10 @@ Salin `.env.example` menjadi `.env.local` dan lengkapi variabel berikut:
    npm run generate:scenarios
    ```
 5. **(Opsional) Siapkan akun demo Multi-Tenant RBAC:**
-   Pastikan `DEMO_MODE_ENABLED=true` dan `DEMO_SEED_PASSWORD` (minimal 8 karakter) sudah diisi di `.env.local`, lalu jalankan:
+   Pastikan `DEMO_MODE_ENABLED=true` serta `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, dan `DEMO_SEED_PASSWORD` (minimal 8 karakter) sudah diisi di `.env.local`. Karena `npm run seed:auth` (`tsx scripts/seed-demo-auth.ts`) membaca `process.env` secara langsung dan tidak memuat `.env.local` otomatis, muat file env secara eksplisit dengan `tsx --env-file` atau ekspor variabelnya ke shell terlebih dahulu sebelum menjalankan `npm run seed:auth`:
    ```bash
+   npx tsx --env-file=.env.local scripts/seed-demo-auth.ts
+   # atau setelah mengekspor env ke shell:
    npm run seed:auth
    ```
 6. **Jalankan server pengembangan:**
@@ -194,7 +196,7 @@ Halaman utama `/` menyajikan ringkasan dengan tautan ke halaman panduan khusus:
 | `/faq` | Pertanyaan umum dan batas penggunaan aplikasi |
 
 ### C. Verifikasi Publik & Unduh PDF
-- **Halaman verifikasi paspor:** `/verify/<kode>` (terbuka untuk publik tanpa login). Menampilkan status validitas hash SHA-256, badge penanda apabila paspor dibuat dari mode simulasi (`is_sandbox`) atau disetujui mandiri oleh pemilik usaha (`self_approved_by_owner`), tombol unduh PDF, serta fitur pemesanan sampel uji yang melacak status lewat `order_id` dan `lookup_token` (`GET /api/orders/status`).
+- **Halaman verifikasi paspor:** `/verify/<kode>` (terbuka untuk publik tanpa login). Menampilkan status validitas hash SHA-256, badge penanda apabila paspor dibuat dari mode simulasi (`is_sandbox`) atau disetujui mandiri oleh pemilik usaha (`self_approved_by_owner`), tombol unduh PDF, serta fitur pemesanan sampel uji yang melacak status lewat `order_id` dan `lookup_token` (`GET /api/orders/status?order_id=...&token=<lookup_token>`).
 - **Unduh PDF Paspor (publik & read-only):** `GET /api/verify/<kode>/pdf` memverifikasi ulang payload kanonik dan hash SHA-256 sebelum mengembalikan berkas PDF paspor.
 
 ---
@@ -204,7 +206,7 @@ Halaman utama `/` menyajikan ringkasan dengan tautan ke halaman panduan khusus:
 Tidak ada kata sandi yang ditulis di dalam repositori ini. Penguji dapat mencoba aplikasi melalui dua jalur:
 
 1. **Sandbox Tanpa Login (`/scan`):** Langsung terbuka tanpa akun untuk menguji Skenario S1, S2, dan S3 secara penuh.
-2. **Akun Demo Multi-Tenant RBAC (`/login`):** Tersedia saat `DEMO_MODE_ENABLED=true` dan sudah menjalankan `npm run seed:auth`:
+2. **Akun Demo Multi-Tenant RBAC (`/login`):** Tersedia saat `DEMO_MODE_ENABLED=true` (yang mewajibkan `DEMO_SEED_PASSWORD` disetel di runtime aplikasi) dan akun telah disiapkan melalui seeding (`npx tsx --env-file=.env.local scripts/seed-demo-auth.ts` atau `npm run seed:auth` dengan env terekspor):
    | Email Demo | Peran (`role`) | Organisasi / Cakupan | Catatan |
    |---|---|---|---|
    | `admin@panenbukti.demo` | `super_admin` | Konsol Admin Platform | Mode baca-saja saat `DEMO_ADMIN_READONLY=true` |
@@ -213,7 +215,7 @@ Tidak ada kata sandi yang ditulis di dalam repositori ini. Penguji dapat mencoba
    | `operator@nusaloka.demo` | `operator` | Kopi Nusaloka Bogor (`PRO`) | Dapat mengunggah & menjalankan audit, tidak dapat menyetujui |
    | `owner@madulestari.demo` | `org_owner` | Madu Lestari Cibinong (`FREE`) | `allow_owner_self_approve: true` |
 
-   - **Kata Sandi Akun Demo:** Ditetapkan secara lokal melalui `DEMO_SEED_PASSWORD` saat seeding dan diberikan terpisah kepada juri/penilai pada lembar pengumpulan resmi.
+   - **Kata Sandi Akun Demo:** Ditetapkan secara lokal melalui `DEMO_SEED_PASSWORD` (wajib baik saat seeding maupun di runtime ketika `DEMO_MODE_ENABLED=true`) dan diberikan terpisah kepada juri/penilai pada lembar pengumpulan resmi.
 
 ---
 
