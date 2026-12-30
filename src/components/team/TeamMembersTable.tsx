@@ -75,7 +75,7 @@ export function TeamMembersTable({ canManage }: { canManage: boolean }) {
     setError("");
     setNotice("");
     try {
-      await api(`/api/org/members/${member.id}`, update);
+      await api(`/api/org/members/${member.id}`, update, "PATCH");
       setNotice("Keanggotaan berhasil diperbarui.");
       await loadMembers();
     } catch (cause) {

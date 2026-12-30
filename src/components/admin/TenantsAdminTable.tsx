@@ -49,7 +49,7 @@ export function TenantsAdminTable({ readOnly }: { readOnly: boolean }) {
     setError("");
     setNotice("");
     try {
-      await api(`/api/admin/tenants/${tenant.id}`, patch);
+      await api(`/api/admin/tenants/${tenant.id}`, patch, "PATCH");
       setNotice(`Perubahan untuk ${tenant.name} tersimpan.`);
       await load();
     } catch (cause) {

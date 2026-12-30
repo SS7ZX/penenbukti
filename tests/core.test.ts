@@ -8,6 +8,7 @@ import { buildPublicPassportPayload } from "../src/lib/security/redact";
 import { sha256, verifySha256 } from "../src/lib/security/sha256";
 import { verifyMidtransSignature } from "../src/lib/outputs/midtrans";
 import { canPerform } from "../src/lib/auth/permissions";
+import { buildRequestInit } from "../src/lib/api/request-options";
 
 const base = {
   receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
@@ -56,4 +57,20 @@ test("role permissions enforce four-eyes approval and sandbox boundaries", () =>
   assert.equal(canPerform("sandbox_guest", "batch:approve", { isSandbox: true }).allowed, true);
   assert.equal(canPerform("sandbox_guest", "batch:approve").allowed, false);
   assert.equal(canPerform("public_buyer", "order:view").allowed, true);
+});
+
+test("buildRequestInit picks safe HTTP methods and headers", () => {
+  assert.deepEqual(buildRequestInit(), { cache: "no-store" });
+  const post = buildRequestInit({ a: 1 });
+  assert.equal(post.method, "POST");
+  assert.equal((post.headers as Record<string, string>)["Content-Type"], "application/json");
+  assert.equal(post.body, JSON.stringify({ a: 1 }));
+  const patch = buildRequestInit({ status: "SUSPENDED" }, "PATCH");
+  assert.equal(patch.method, "PATCH");
+  assert.equal(patch.body, JSON.stringify({ status: "SUSPENDED" }));
+  const form = new FormData();
+  const upload = buildRequestInit(form);
+  assert.equal(upload.method, "POST");
+  assert.equal(upload.headers, undefined);
+  assert.equal(upload.body, form);
 });
