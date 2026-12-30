@@ -32,7 +32,7 @@ export function RecentBatches() {
           <h2 id="recent-batches-heading" className="text-xl font-bold text-brand">Batch terbaru</h2>
           <p className="mt-1 text-sm text-slate-600">Hanya batch milik organisasi aktif yang ditampilkan.</p>
         </div>
-        <Link href="/" className="btn-alt">Buat audit</Link>
+        <Link href="/scan" className="btn-alt">Buat audit</Link>
       </div>
       {loading && <p className="mt-4 text-sm" role="status">Memuat batch...</p>}
       {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-crit" role="alert">{error}</p>}

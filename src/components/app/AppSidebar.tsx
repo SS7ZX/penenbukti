@@ -61,7 +61,7 @@ export function AppSidebar({ context }: { context: AuthContext }) {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-sm font-bold ${active ? "bg-white text-brand shadow-sm" : "text-emerald-50 hover:bg-white/10"}`}>{label}</Link>;
           })}
-          {context.activeMembership && context.activeMembership.role !== "qa_approver" && <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-sm font-bold text-emerald-50 hover:bg-white/10">Pra-audit</Link>}
+          {context.activeMembership && context.activeMembership.role !== "qa_approver" && <Link href="/scan" className="flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-sm font-bold text-emerald-50 hover:bg-white/10">Pra-audit</Link>}
         </nav>
         {context.organization?.status === "SUSPENDED" && <p role="alert" className="rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-950">Organisasi ditangguhkan. Hubungi admin platform untuk bantuan.</p>}
         {error && <p role="alert" className="text-sm text-amber-100">{error}</p>}

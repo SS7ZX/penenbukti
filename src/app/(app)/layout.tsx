@@ -29,7 +29,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
       </main>
       {!context.isPlatformAdmin && !context.activeMembership && (
         <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-4 shadow-lg" role="status">
-          Akun ini belum memiliki organisasi aktif. Minta pemilik organisasi mengundang Anda atau hubungi administrator. <Link className="font-semibold underline" href="/">Kembali ke pra-audit</Link>
+          Akun ini belum memiliki organisasi aktif. Minta pemilik organisasi mengundang Anda atau hubungi administrator. <Link className="font-semibold underline" href="/scan">Kembali ke pra-audit</Link>
         </div>
       )}
     </div>

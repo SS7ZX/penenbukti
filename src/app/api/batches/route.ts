@@ -6,6 +6,8 @@ import { handle, HttpError, must, ok } from "@/lib/api/http";
 import { createBatch, readUploads } from "@/lib/api/batch-service";
 import { enforceMonthlyBatchQuota, getAuthContext, getBatchCreateContext, getOrCreateSandboxSessionId } from "@/lib/auth/session";
 import { readVerifiedSandboxSessionId } from "@/lib/auth/sandbox-cookie";
+import { requestIp } from "@/lib/auth/api";
+import { enforceSandboxRateLimit, recordSandboxCreationAudit } from "@/lib/security/rate-limit";
 
 export async function GET(request: Request) {
   await connection();
@@ -23,7 +25,6 @@ export async function GET(request: Request) {
       const rows = must(await db.from("batches").select("id,batch_code,product_name,status,scenario_key,created_at,published_passports(public_code)").eq("is_sandbox", true).eq("sandbox_session_id", sessionId).order("created_at", { ascending: false }).limit(20));
       return ok(rows);
     }
-    if (!context) throw new HttpError(401, "UNAUTHORIZED", "Silakan masuk untuk melihat daftar batch.");
     if (context.isPlatformAdmin) {
       throw new HttpError(403, "FORBIDDEN", "Admin platform tidak dapat melihat daftar batch tenant.");
     }
@@ -50,20 +51,24 @@ export async function POST(req: Request) {
     }
     const userContext = await getAuthContext();
     const ownership = userContext
-      ? await getBatchCreateContext()
+      ? await getBatchCreateContext(userContext)
       : { context: null, orgId: null };
+    const ipAddress = requestIp(req);
     if (ownership.context) await enforceMonthlyBatchQuota(ownership.orgId);
     const sessionId = ownership.context ? null : await getOrCreateSandboxSessionId();
+    if (sessionId) await enforceSandboxRateLimit(sessionId, ipAddress);
+    const uploads = await readUploads(form);
     const id = await createBatch({
       product_name: m.product_name || "Produk tanpa nama",
       producer_name: m.producer_name || "Produsen belum diisi",
       buyer_email: m.buyer_email || null,
       storage_instructions: m.storage_instructions || null,
-    }, await readUploads(form), {
+    }, uploads, {
       orgId: ownership.context ? ownership.orgId : null,
       userId: ownership.context?.user.id ?? null,
       sandboxSessionId: sessionId,
     });
+    if (sessionId) await recordSandboxCreationAudit(sessionId, ipAddress, id);
     return ok({ batch_id: id }, 201);
   });
 }

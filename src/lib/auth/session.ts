@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { createServiceClient } from "../supabase/server";
 import { createSupabaseServerAuthClient } from "../supabase/server-auth";
 import { HttpError, uuid } from "../api/http";
@@ -21,7 +22,12 @@ function isOrgRole(value: string): value is OrgRole {
 export async function getAuthContext(): Promise<AuthContext | null> {
   const authClient = await createSupabaseServerAuthClient();
   const { data: { user }, error: authError } = await authClient.auth.getUser();
-  if (authError) throw new Error(`Gagal memverifikasi sesi pengguna: ${authError.message}`);
+  if (authError) {
+    const message = authError.message;
+    if (!isAuthSessionMissingError(authError)) {
+      throw new Error(`Gagal memverifikasi sesi pengguna: ${message}`);
+    }
+  }
   if (!user) return null;
 
   const serviceClient = createServiceClient();
@@ -85,8 +91,7 @@ export async function requireAuth(): Promise<AuthContext> {
   return context;
 }
 
-export async function requireOrgRole(allowedRoles: OrgRole[]): Promise<AuthContext> {
-  const context = await requireAuth();
+function assertActiveOrgRole(context: AuthContext, allowedRoles: OrgRole[]): AuthContext {
   if (
     context.isPlatformAdmin ||
     !context.activeMembership ||
@@ -97,6 +102,10 @@ export async function requireOrgRole(allowedRoles: OrgRole[]): Promise<AuthConte
     throw new HttpError(403, "FORBIDDEN", "Akses ditolak untuk organisasi atau peran Anda.");
   }
   return context;
+}
+
+export async function requireOrgRole(allowedRoles: OrgRole[]): Promise<AuthContext> {
+  return assertActiveOrgRole(await requireAuth(), allowedRoles);
 }
 
 export async function requirePlatformAdmin(): Promise<AuthContext> {
@@ -123,8 +132,10 @@ export async function switchActiveOrganization(orgId: string): Promise<AuthConte
   return updated;
 }
 
-export async function getBatchCreateContext(): Promise<{ context: AuthContext; orgId: string }> {
-  const context = await requireOrgRole(["org_owner", "operator"]);
+export async function getBatchCreateContext(existingContext?: AuthContext): Promise<{ context: AuthContext; orgId: string }> {
+  const context = existingContext
+    ? assertActiveOrgRole(existingContext, ["org_owner", "operator"])
+    : await requireOrgRole(["org_owner", "operator"]);
   if (!context.organization || !context.activeMembership) {
     throw new HttpError(403, "FORBIDDEN", "Pilih organisasi aktif terlebih dahulu.");
   }
@@ -156,7 +167,7 @@ export async function getSandboxOrOrgCreateContext(): Promise<
 > {
   const context = await getAuthContext();
   if (context) {
-    const allowed = await getBatchCreateContext();
+    const allowed = await getBatchCreateContext(context);
     await enforceMonthlyBatchQuota(allowed.orgId);
     return { isSandbox: false, ...allowed };
   }
