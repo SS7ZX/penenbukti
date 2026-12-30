@@ -4,8 +4,8 @@ import type { NextRequest } from "next/server";
 
 export function requestIp(request: Request | NextRequest): string | null {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    ?? request.headers.get("x-real-ip")?.trim()
-    ?? null;
+    || request.headers.get("x-real-ip")?.trim()
+    || null;
 }
 
 export function safeNextPath(value: string | null | undefined, fallback = "/dashboard"): string {

@@ -3,6 +3,7 @@ import { createServiceClient } from "../supabase/server";
 import { evaluateCompliance } from "../rules/compliance-engine";
 import { scanForInjection } from "../rules/injection-scanner";
 import { assertTransition } from "../rules/state-machine";
+import { mergeUnreadableFields } from "../rules/unreadable-fields";
 import { hasEnv } from "../config/env";
 import { logError } from "../utils/logger";
 import { extract, type DocFile } from "./gemini-client";
@@ -10,8 +11,14 @@ import { TASKS } from "./prompts";
 import * as S from "./schemas";
 import { recordSecurityAudit } from "../auth/audit-log";
 
-const REQUIRED = ["supplier_name", "material_name", "lot_code", "purchase_date", "product_name", "batch_lot_ref", "production_date", "expiry_date", "certificate_number", "valid_until"];
 const SENSITIVE_META_KEY = /purchase_price|buyer_email|raw_text|api_key|secret|token|password|authorization|cookie/i;
+
+async function awaitAllSettled<T>(promises: readonly Promise<T>[]): Promise<T[]> {
+  const results = await Promise.allSettled(promises);
+  const firstRejection = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (firstRejection) throw firstRejection.reason;
+  return results.map((r) => (r as PromiseFulfilledResult<T>).value);
+}
 
 type Db = ReturnType<typeof createServiceClient>;
 
@@ -43,7 +50,7 @@ export async function logger(db: Db, batchId: string) {
     metadata?: Record<string, unknown> | ((out: T) => Record<string, unknown>),
   ): Promise<T> {
     const start = Date.now();
-    // Increment synchronously before awaiting fn() so parallel Promise.all calls get unique monotonic step_order values.
+    // Increment synchronously before awaiting fn() so parallel stage calls get unique monotonic step_order values.
     const order = ++step;
     const write = async (status: string, text: string, meta?: Record<string, unknown>) =>
       must(await db.from("agent_activity_logs").insert({
@@ -79,7 +86,12 @@ export async function runRules(batchId: string) {
   const get = (type: string) => docs.find((d) => d.doc_type === type)?.extracted_json ?? {};
   const unreadableFields = docs.flatMap((d) => {
     const verified: string[] = d.extracted_json?.human_verified ?? [];
-    const fields = ((d.extracted_json?.unreadable_fields ?? []) as string[]).filter((f) => !verified.includes(f) && REQUIRED.includes(f));
+    const fields = mergeUnreadableFields(
+      d.doc_type,
+      (d.extracted_json?.unreadable_fields ?? []) as string[],
+      [],
+      verified,
+    );
     return d.visual_quality_status === "UNREADABLE_BLUR" && !fields.length && !verified.length ? [`${d.doc_type} (buram)`] : fields;
   });
   const result = evaluateCompliance({
@@ -104,7 +116,7 @@ export async function runAudit(batchId: string) {
     if (!hasEnv("GEMINI_MODEL")) throw new Error("GEMINI_MODEL belum dikonfigurasi di environment server");
     const run = await logger(db, batchId);
     const docs = must(await db.from("batch_documents").select("*").eq("batch_id", batchId).eq("is_active", true)) ?? [];
-    const downloaded = await Promise.all(
+    const downloaded = await awaitAllSettled(
       docs.map(async (d) => {
         const blob = must(await db.storage.from("batch-documents").download(d.storage_path));
         return [d.doc_type, { mimeType: d.mime_type, base64: Buffer.from(await blob!.arrayBuffer()).toString("base64") }] as const;
@@ -112,7 +124,7 @@ export async function runAudit(batchId: string) {
     );
     const files = new Map<string, DocFile>(downloaded);
     const qualityUnreadableByType = new Map<string, string[]>();
-    await Promise.all(
+    await awaitAllSettled(
       docs.map(async (d) => {
         const q = await run(
           "evaluate_image_quality",
@@ -132,15 +144,14 @@ export async function runAudit(batchId: string) {
     for (const [type] of steps) {
       if (!files.get(type)) throw new Error(`Dokumen ${type} belum tersedia`);
     }
-    await Promise.all(
+    await awaitAllSettled(
       steps.map(async ([type, tool, summary, schema, task]) => {
         const file = files.get(type)!;
         const verified: string[] = docs.find((d) => d.doc_type === type)?.extracted_json?.human_verified ?? [];
         if (verified.length) return; // keep QA overrides
         const data = await run(tool, summary, () => extract(schema, task, [file]), { doc_type: type });
         const qualityFields = qualityUnreadableByType.get(type) ?? [];
-        const mergedUnreadable = [...new Set([...(data.unreadable_fields ?? []), ...qualityFields])]
-          .filter((f) => REQUIRED.includes(f) && !verified.includes(f));
+        const mergedUnreadable = mergeUnreadableFields(type, data.unreadable_fields ?? [], qualityFields, verified);
         const merged = { ...data, unreadable_fields: mergedUnreadable };
         must(await db.from("batch_documents").update({ extracted_json: merged }).eq("batch_id", batchId).eq("doc_type", type).eq("is_active", true));
       }),
@@ -149,7 +160,7 @@ export async function runAudit(batchId: string) {
       "scan_document_anomalies",
       "Memindai instruksi mencurigakan",
       async () => {
-        const perFile = await Promise.all(
+        const perFile = await awaitAllSettled(
           [...files.values()].map(async (file) => {
             const r = await extract(S.AnomalyScanSchema, TASKS.anomaly, [file]);
             return [...scanForInjection(r.raw_text), ...r.suspicious_snippets.map((x) => x.text)];

@@ -15,6 +15,8 @@ import { evaluateSandboxRateLimit } from "../src/lib/security/rate-limit";
 import { findAllergens } from "../src/lib/rules/allergen-dictionary";
 import { wrapTextLines } from "../src/lib/outputs/text-wrap";
 import { offerEmail } from "../src/lib/outputs/email-resend";
+import { mergeUnreadableFields } from "../src/lib/rules/unreadable-fields";
+import { requestIp } from "../src/lib/auth/api";
 import { GET as getPublicPassportPdf } from "../src/app/api/verify/[kode]/pdf/route";
 
 const base = {
@@ -321,4 +323,65 @@ test("public passport PDF route rejects invalid codes with 404 before DB access"
   assert.equal(res.status, 404);
   const body = await res.json() as { ok: boolean };
   assert.equal(body.ok, false);
+});
+
+test("mergeUnreadableFields scopes fields per doc_type, deduplicates, and excludes human-verified", () => {
+  assert.deepEqual(
+    mergeUnreadableFields(
+      "SUPPLIER_CERTIFICATE",
+      ["certificate_number"],
+      ["lot_code", "certificate_number", "valid_until", "purchase_date"],
+      ["valid_until"],
+    ),
+    ["certificate_number"],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields(
+      "RAW_MATERIAL_RECEIPT",
+      ["supplier_name", "lot_code"],
+      ["valid_until", "lot_code", "purchase_date", "nonexistent_field"],
+      ["supplier_name"],
+    ),
+    ["lot_code", "purchase_date"],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields(
+      "PRODUCTION_LOG",
+      ["product_name", "batch_lot_ref"],
+      ["expiry_date", "lot_code", "product_name"],
+      ["batch_lot_ref"],
+    ),
+    ["product_name", "expiry_date"],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields("UNKNOWN_DOC", ["lot_code"], ["valid_until"], []),
+    [],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields("toString", ["lot_code"], ["valid_until"], []),
+    [],
+  );
+});
+
+test("requestIp falls back to x-real-ip when x-forwarded-for head is empty or whitespace", () => {
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": "203.0.113.1, 10.0.0.1" } })),
+    "203.0.113.1",
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": "", "x-real-ip": "198.51.100.2" } })),
+    "198.51.100.2",
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": ", 10.0.0.1", "x-real-ip": "198.51.100.2" } })),
+    "198.51.100.2",
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": "   ", "x-real-ip": "  " } })),
+    null,
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example")),
+    null,
+  );
 });
