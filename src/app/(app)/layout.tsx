@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { getAuthContext } from "@/lib/auth/session";
+import { connection } from "next/server";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -18,6 +19,7 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
 }
 
 async function AuthenticatedShell({ children }: { children: ReactNode }) {
+  await connection();
   const context = await getAuthContext();
   if (!context) redirect("/login");
 

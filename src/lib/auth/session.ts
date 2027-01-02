@@ -1,5 +1,5 @@
 import "server-only";
-
+import { connection } from "next/server";
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { createServiceClient } from "../supabase/server";
 import { createSupabaseServerAuthClient } from "../supabase/server-auth";
@@ -20,6 +20,7 @@ function isOrgRole(value: string): value is OrgRole {
 }
 
 export async function getAuthContext(): Promise<AuthContext | null> {
+  await connection();
   const authClient = await createSupabaseServerAuthClient();
   const { data: { user }, error: authError } = await authClient.auth.getUser();
   if (authError) {
