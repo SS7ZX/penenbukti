@@ -14,9 +14,14 @@ export async function createSnapTransaction(orderId: string, amount: number, nam
   return (await res.json()) as { token: string; redirect_url: string };
 }
 
+function midtransSignatureSecret(): string {
+  const signatureSecret = process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim();
+  return signatureSecret || requireEnv("MIDTRANS_SERVER_KEY");
+}
+
 export function verifyMidtransSignature(orderId: string, statusCode: string, grossAmount: string, signatureKey: string): boolean {
   if (!/^[0-9a-f]{128}$/i.test(signatureKey)) return false;
-  const expected = createHash("sha512").update(orderId + statusCode + grossAmount + requireEnv("MIDTRANS_SERVER_KEY")).digest();
+  const expected = createHash("sha512").update(orderId + statusCode + grossAmount + midtransSignatureSecret()).digest();
   return timingSafeEqual(expected, Buffer.from(signatureKey, "hex"));
 }
 

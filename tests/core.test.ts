@@ -52,10 +52,34 @@ test("public payload drops private fields and detects tampering", () => {
   assert.ok(!verifySha256({ ...payload, lot_code: "X" }, hash));
 });
 test("webhook signature", () => {
-  process.env.MIDTRANS_SERVER_KEY = "k";
-  const good = createHash("sha512").update("o200100k").digest("hex");
-  assert.ok(verifyMidtransSignature("o", "200", "100", good));
-  assert.ok(!verifyMidtransSignature("o", "200", "1", good));
+  const previousSecret = process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+  delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+  try {
+    process.env.MIDTRANS_SERVER_KEY = "k";
+    const good = createHash("sha512").update("o200100k").digest("hex");
+    assert.ok(verifyMidtransSignature("o", "200", "100", good));
+    assert.ok(!verifyMidtransSignature("o", "200", "1", good));
+  } finally {
+    if (previousSecret === undefined) delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+    else process.env.MIDTRANS_SIGNATURE_SECRET_KEY = previousSecret;
+  }
+});
+test("webhook signature prefers a separate Midtrans signature secret", () => {
+  const previousServer = process.env.MIDTRANS_SERVER_KEY;
+  const previousSecret = process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+  try {
+    process.env.MIDTRANS_SERVER_KEY = "server-only";
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY = "signature-secret";
+    const signedWithSecret = createHash("sha512").update("o200100signature-secret").digest("hex");
+    const signedWithServer = createHash("sha512").update("o200100server-only").digest("hex");
+    assert.ok(verifyMidtransSignature("o", "200", "100", signedWithSecret));
+    assert.ok(!verifyMidtransSignature("o", "200", "100", signedWithServer));
+  } finally {
+    if (previousServer === undefined) delete process.env.MIDTRANS_SERVER_KEY;
+    else process.env.MIDTRANS_SERVER_KEY = previousServer;
+    if (previousSecret === undefined) delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+    else process.env.MIDTRANS_SIGNATURE_SECRET_KEY = previousSecret;
+  }
 });
 test("role permissions enforce four-eyes approval and sandbox boundaries", () => {
   assert.equal(canPerform("operator", "batch:approve").allowed, false);

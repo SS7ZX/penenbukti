@@ -126,6 +126,7 @@ Salin `.env.example` menjadi `.env.local` dan lengkapi variabel berikut:
 | `APP_IP_HASH_SALT` | Opsional | Salt tambahan untuk hashing alamat IP pada log keamanan & rate limit. |
 | `MIDTRANS_SERVER_KEY` | Opsional | Server key Midtrans Sandbox. |
 | `MIDTRANS_CLIENT_KEY` | Opsional | Client key Midtrans Sandbox. |
+| `MIDTRANS_SIGNATURE_SECRET_KEY` | Opsional | Signature Secret Key untuk memverifikasi notifikasi HTTP Midtrans. Wajib untuk akun Midtrans baru (setelah 28 Oktober 2026); jika kosong, aplikasi memakai `MIDTRANS_SERVER_KEY` seperti perilaku lama. |
 | `MIDTRANS_IS_PRODUCTION` | Opsional (`false`) | Harus bernilai `false`; aplikasi hanya mendukung mode Sandbox. |
 | `RESEND_API_KEY` | Opsional | API key Resend untuk notifikasi email. |
 | `RESEND_FROM_EMAIL` | Opsional | Alamat pengirim email (default `.env.example`: `onboarding@resend.dev`). |
