@@ -3,7 +3,9 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { handle, HttpError, jsonBody, must, ok } from "@/lib/api/http";
 import { findPassport } from "@/lib/api/passport";
 import { randomCode } from "@/lib/api/batch-service";
+import { logger } from "@/lib/ai/agent-orchestrator";
 import { createSnapTransaction } from "@/lib/outputs/midtrans";
+import { logError } from "@/lib/utils/logger";
 import { createHash, randomBytes } from "node:crypto";
 
 const name = z.string().trim().min(1).max(100);
@@ -32,6 +34,17 @@ export async function POST(req: Request) {
     try {
       const snap = await createSnapTransaction(orderId, amount, b.buyer_name, b.buyer_email);
       must(await db.from("sample_orders").update({ snap_token: snap.token, redirect_url: snap.redirect_url }).eq("order_id", orderId).select("id"));
+      try {
+        const run = await logger(db, passport.batch_id);
+        await run(
+          "create_sample_invoice",
+          "Membuat transaksi sampel Midtrans Sandbox",
+          async () => undefined,
+          { order_id: orderId, quantity_packs: b.quantity_packs, gross_amount: amount },
+        );
+      } catch (logErr) {
+        logError("order-activity-log", logErr);
+      }
       return ok({ order_id: orderId, snap_token: snap.token, redirect_url: snap.redirect_url, gross_amount: amount, lookup_token: lookupToken }, 201);
     } catch (error) {
       const failed = await db.from("sample_orders").update({ payment_status: "FAILED" }).eq("order_id", orderId);

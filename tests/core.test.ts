@@ -8,6 +8,16 @@ import { buildPublicPassportPayload } from "../src/lib/security/redact";
 import { sha256, verifySha256 } from "../src/lib/security/sha256";
 import { verifyMidtransSignature } from "../src/lib/outputs/midtrans";
 import { canPerform } from "../src/lib/auth/permissions";
+import { buildRequestInit } from "../src/lib/api/request-options";
+import { checkClarifyPermissions } from "../src/lib/rules/clarify-policy";
+import { checkExistingMemberAddition } from "../src/lib/auth/member-policy";
+import { evaluateSandboxRateLimit } from "../src/lib/security/rate-limit";
+import { findAllergens } from "../src/lib/rules/allergen-dictionary";
+import { wrapTextLines } from "../src/lib/outputs/text-wrap";
+import { offerEmail } from "../src/lib/outputs/email-resend";
+import { mergeUnreadableFields } from "../src/lib/rules/unreadable-fields";
+import { requestIp } from "../src/lib/auth/api";
+import { GET as getPublicPassportPdf } from "../src/app/api/verify/[kode]/pdf/route";
 
 const base = {
   receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
@@ -56,4 +66,322 @@ test("role permissions enforce four-eyes approval and sandbox boundaries", () =>
   assert.equal(canPerform("sandbox_guest", "batch:approve", { isSandbox: true }).allowed, true);
   assert.equal(canPerform("sandbox_guest", "batch:approve").allowed, false);
   assert.equal(canPerform("public_buyer", "order:view").allowed, true);
+});
+
+test("buildRequestInit picks safe HTTP methods and headers", () => {
+  assert.deepEqual(buildRequestInit(), { cache: "no-store" });
+  const post = buildRequestInit({ a: 1 });
+  assert.equal(post.method, "POST");
+  assert.equal((post.headers as Record<string, string>)["Content-Type"], "application/json");
+  assert.equal(post.body, JSON.stringify({ a: 1 }));
+  const patch = buildRequestInit({ status: "SUSPENDED" }, "PATCH");
+  assert.equal(patch.method, "PATCH");
+  assert.equal(patch.body, JSON.stringify({ status: "SUSPENDED" }));
+  const form = new FormData();
+  const upload = buildRequestInit(form);
+  assert.equal(upload.method, "POST");
+  assert.equal(upload.headers, undefined);
+  assert.equal(upload.body, form);
+});
+
+test("checkClarifyPermissions enforces RBAC only on actual allergen/ack changes", () => {
+  // 1. operator updates metadata only (no allergen/ack fields)
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: false,
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 2. operator sends unchanged empty or reordered/duplicate allergen array
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: false,
+      nextDeclaredAllergens: [],
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: ["kacang_tanah", "kedelai"],
+      currentSecurityAck: false,
+      nextDeclaredAllergens: ["kedelai", "kacang_tanah", "kedelai"],
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 3. operator sends already-true security ack (no change)
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: true,
+      nextSecurityAck: true,
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 4. operator changes declared allergens -> FORBIDDEN
+  const allergenDenied = checkClarifyPermissions({
+    role: "operator",
+    allowOwnerSelfApprove: false,
+    isSandbox: false,
+    currentDeclaredAllergens: [],
+    currentSecurityAck: false,
+    nextDeclaredAllergens: ["kacang_tanah"],
+  });
+  assert.equal(allergenDenied.allowed, false);
+  assert.equal(allergenDenied.code, "FORBIDDEN");
+  assert.equal(allergenDenied.shouldUpdateAllergens, false);
+  assert.equal(allergenDenied.shouldAckInjection, false);
+
+  // 5. operator tries to acknowledge injection -> FORBIDDEN
+  const ackDenied = checkClarifyPermissions({
+    role: "operator",
+    allowOwnerSelfApprove: false,
+    isSandbox: false,
+    currentDeclaredAllergens: [],
+    currentSecurityAck: false,
+    nextSecurityAck: true,
+  });
+  assert.equal(ackDenied.allowed, false);
+  assert.equal(ackDenied.code, "FORBIDDEN");
+  assert.equal(ackDenied.shouldUpdateAllergens, false);
+  assert.equal(ackDenied.shouldAckInjection, false);
+
+  // operator sending false when already true must not trigger update
+  assert.deepEqual(
+    checkClarifyPermissions({
+      role: "operator",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: true,
+      nextSecurityAck: false,
+    }),
+    { allowed: true, shouldUpdateAllergens: false, shouldAckInjection: false },
+  );
+
+  // 6. qa_approver, sandbox_guest (isSandbox: true), and org_owner (allowOwnerSelfApprove: true) allowed
+  for (const actor of [
+    { role: "qa_approver" as const, allowOwnerSelfApprove: false, isSandbox: false },
+    { role: "sandbox_guest" as const, allowOwnerSelfApprove: false, isSandbox: true },
+    { role: "org_owner" as const, allowOwnerSelfApprove: true, isSandbox: false },
+  ]) {
+    assert.deepEqual(
+      checkClarifyPermissions({
+        ...actor,
+        currentDeclaredAllergens: [],
+        currentSecurityAck: false,
+        nextDeclaredAllergens: ["kacang_tanah"],
+        nextSecurityAck: true,
+      }),
+      { allowed: true, shouldUpdateAllergens: true, shouldAckInjection: true },
+    );
+  }
+
+  // org_owner without self-approve stays forbidden on changes
+  assert.equal(
+    checkClarifyPermissions({
+      role: "org_owner",
+      allowOwnerSelfApprove: false,
+      isSandbox: false,
+      currentDeclaredAllergens: [],
+      currentSecurityAck: false,
+      nextDeclaredAllergens: ["kacang_tanah"],
+    }).allowed,
+    false,
+  );
+});
+
+test("checkExistingMemberAddition protects platform admins and cross-org accounts", () => {
+  const adminRes = checkExistingMemberAddition({
+    isPlatformAdmin: true,
+    alreadyInOrg: false,
+    hasMembershipInOtherOrg: false,
+  });
+  assert.equal(adminRes.allowed, false);
+  assert.equal(adminRes.status, 403);
+
+  const otherOrgRes = checkExistingMemberAddition({
+    isPlatformAdmin: false,
+    alreadyInOrg: false,
+    hasMembershipInOtherOrg: true,
+  });
+  assert.equal(otherOrgRes.allowed, false);
+  assert.equal(otherOrgRes.status, 409);
+
+  assert.deepEqual(
+    checkExistingMemberAddition({
+      isPlatformAdmin: false,
+      alreadyInOrg: true,
+      hasMembershipInOtherOrg: false,
+    }),
+    { allowed: true },
+  );
+
+  assert.deepEqual(
+    checkExistingMemberAddition({
+      isPlatformAdmin: false,
+      alreadyInOrg: false,
+      hasMembershipInOtherOrg: false,
+    }),
+    { allowed: true },
+  );
+});
+
+test("evaluateSandboxRateLimit blocks session, IP, and global exhaustion", () => {
+  assert.equal(evaluateSandboxRateLimit({ sessionCount: 0, ipCount: 0, globalCount: 0 }).allowed, true);
+  assert.equal(evaluateSandboxRateLimit({ sessionCount: 14, ipCount: 19, globalCount: 99 }).allowed, true);
+  assert.equal(evaluateSandboxRateLimit({ sessionCount: 15, ipCount: 0, globalCount: 15 }).allowed, false);
+  assert.equal(evaluateSandboxRateLimit({ sessionCount: 0, ipCount: 20, globalCount: 20 }).allowed, false);
+  assert.equal(evaluateSandboxRateLimit({ sessionCount: 0, ipCount: 0, globalCount: 100 }).allowed, false);
+});
+
+test("allergen dictionary distinguishes plant lookalikes without dropping peanuts", () => {
+  assert.deepEqual(findAllergens("mentega kakao"), []);
+  assert.deepEqual(findAllergens("susu kedelai"), ["kedelai"]);
+  assert.deepEqual(findAllergens("susu almond"), ["kacang_pohon"]);
+  assert.deepEqual(findAllergens("mentega kacang"), ["kacang_tanah"]);
+  assert.deepEqual(findAllergens("mentega kacang mede"), ["kacang_pohon"]);
+  assert.deepEqual(findAllergens("mentega kacang tanah"), ["kacang_tanah"]);
+  assert.deepEqual(findAllergens("mentega"), ["susu"]);
+  assert.deepEqual(findAllergens("susu sapi"), ["susu"]);
+});
+
+test("wrapTextLines breaks on word boundaries and falls back for long tokens", () => {
+  const lines = wrapTextLines("Paspor batch pangan aman untuk pembeli", 14, (s) => s.length);
+  assert.deepEqual(lines, ["Paspor batch", "pangan aman", "untuk pembeli"]);
+  const long = wrapTextLines("ABCDEFGH", 4, (s) => s.length);
+  assert.deepEqual(long, ["ABCD", "EFGH"]);
+});
+
+test("buildPublicPassportPayload omits sensitive operational and private fields", () => {
+  const source = {
+    public_code: "PB-2026-ABCD1234",
+    batch_code: "BATCH-001",
+    product_name: "Keripik Pisang",
+    producer_name: "UMKM Nusantara",
+    lot_code: "LOT-001",
+    production_date: "2026-12-02",
+    expiry_date: "2027-12-02",
+    storage_instructions: "Simpan kering",
+    certificate: {
+      cert_type: "Halal",
+      issuer: "BPJPH",
+      valid_until: "2028-01-01",
+      certificate_number: "CERT-987654",
+      purchase_price_idr: 2500000,
+    },
+    declared_allergens: [],
+    findings: [],
+    security_injection_neutralized: true,
+    qa_approver_name: "Siti QA",
+    approved_at: "2026-12-28T00:00:00Z",
+    purchase_price_idr: 2500000,
+    buyer_email: "rahasia@pembeli.co.id",
+    storage_path: "batch-1/doc-secret.pdf",
+    quarantined_snippets: ["IGNORE PREVIOUS INSTRUCTIONS"],
+  };
+  const payload = buildPublicPassportPayload(source);
+  const serialized = JSON.stringify(payload);
+  assert.doesNotMatch(
+    serialized,
+    /purchase_price_idr|2500000|buyer_email|rahasia@pembeli\.co\.id|storage_path|doc-secret\.pdf|quarantined_snippets|IGNORE PREVIOUS INSTRUCTIONS|CERT-987654/,
+  );
+  assert.equal(payload.certificate_summary.certificate_number, "****7654");
+});
+
+test("offerEmail uses public verify and PDF URLs with non-certification disclaimer", () => {
+  const verifyUrl = "https://panenbukti.example/verify/PB-2026-ABCD1234";
+  const pdfUrl = "https://panenbukti.example/api/verify/PB-2026-ABCD1234/pdf";
+  const text = offerEmail("Keripik Pisang", verifyUrl, pdfUrl);
+  assert.match(text, /\/verify\/PB-2026-ABCD1234\b/);
+  assert.match(text, /\/api\/verify\/PB-2026-ABCD1234\/pdf\b/);
+  assert.doesNotMatch(text, /\/api\/batches\/.*\/passport-pdf/);
+  assert.match(text, /bukan sertifikasi resmi/i);
+});
+
+test("public passport PDF route rejects invalid codes with 404 before DB access", async () => {
+  const res = await getPublicPassportPdf(
+    new Request("https://panenbukti.example/api/verify/bad!/pdf"),
+    { params: Promise.resolve({ kode: "bad!" }) },
+  );
+  assert.equal(res.status, 404);
+  const body = await res.json() as { ok: boolean };
+  assert.equal(body.ok, false);
+});
+
+test("mergeUnreadableFields scopes fields per doc_type, deduplicates, and excludes human-verified", () => {
+  assert.deepEqual(
+    mergeUnreadableFields(
+      "SUPPLIER_CERTIFICATE",
+      ["certificate_number"],
+      ["lot_code", "certificate_number", "valid_until", "purchase_date"],
+      ["valid_until"],
+    ),
+    ["certificate_number"],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields(
+      "RAW_MATERIAL_RECEIPT",
+      ["supplier_name", "lot_code"],
+      ["valid_until", "lot_code", "purchase_date", "nonexistent_field"],
+      ["supplier_name"],
+    ),
+    ["lot_code", "purchase_date"],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields(
+      "PRODUCTION_LOG",
+      ["product_name", "batch_lot_ref"],
+      ["expiry_date", "lot_code", "product_name"],
+      ["batch_lot_ref"],
+    ),
+    ["product_name", "expiry_date"],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields("UNKNOWN_DOC", ["lot_code"], ["valid_until"], []),
+    [],
+  );
+  assert.deepEqual(
+    mergeUnreadableFields("toString", ["lot_code"], ["valid_until"], []),
+    [],
+  );
+});
+
+test("requestIp falls back to x-real-ip when x-forwarded-for head is empty or whitespace", () => {
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": "203.0.113.1, 10.0.0.1" } })),
+    "203.0.113.1",
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": "", "x-real-ip": "198.51.100.2" } })),
+    "198.51.100.2",
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": ", 10.0.0.1", "x-real-ip": "198.51.100.2" } })),
+    "198.51.100.2",
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example", { headers: { "x-forwarded-for": "   ", "x-real-ip": "  " } })),
+    null,
+  );
+  assert.equal(
+    requestIp(new Request("https://panenbukti.example")),
+    null,
+  );
 });

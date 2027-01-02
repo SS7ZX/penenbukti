@@ -2,6 +2,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { handle, HttpError, jsonBody, ok } from "@/lib/api/http";
 import { recordSecurityAudit } from "@/lib/auth/audit-log";
 import { requireOrgRole } from "@/lib/auth/session";
+import { checkExistingMemberAddition } from "@/lib/auth/member-policy";
 import { z } from "zod";
 
 interface OrganizationMemberRow {
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
     const context = await requireOrgRole(["org_owner"]);
     const input = Body.parse(await jsonBody(request));
     const service = createServiceClient();
+    const orgId = context.activeMembership!.org_id;
     let userId: string | undefined;
     for (let page = 1; ; page += 1) {
       const { data, error } = await service.auth.admin.listUsers({ page, perPage: 1000 });
@@ -63,7 +65,32 @@ export async function POST(request: Request) {
       userId = authUsers.find((user) => user.email?.toLowerCase() === input.email.toLowerCase())?.id;
       if (userId || authUsers.length < 1000) break;
     }
-    if (!userId) {
+
+    const isExistingUser = Boolean(userId);
+    if (isExistingUser && userId) {
+      const { data: existingProfile, error: profileError } = await service
+        .from("profiles")
+        .select("id,is_platform_admin")
+        .eq("id", userId)
+        .maybeSingle();
+      if (profileError) throw new Error(`Gagal memeriksa profil anggota: ${profileError.message}`);
+
+      const { data: memberships, error: membershipError } = await service
+        .from("organization_members")
+        .select("org_id")
+        .eq("user_id", userId);
+      if (membershipError) throw new Error(`Gagal memeriksa keanggotaan akun: ${membershipError.message}`);
+
+      const rows = (memberships ?? []) as Array<{ org_id: string }>;
+      const check = checkExistingMemberAddition({
+        isPlatformAdmin: existingProfile?.is_platform_admin === true,
+        alreadyInOrg: rows.some((row) => row.org_id === orgId),
+        hasMembershipInOtherOrg: rows.some((row) => row.org_id !== orgId),
+      });
+      if (!check.allowed) {
+        throw new HttpError(check.status!, check.code!, check.message!);
+      }
+    } else {
       if (!input.password) throw new HttpError(400, "PASSWORD_REQUIRED", "Kata sandi awal wajib untuk anggota baru.");
       const created = await service.auth.admin.createUser({
         email: input.email,
@@ -75,19 +102,27 @@ export async function POST(request: Request) {
         throw new Error(`Gagal membuat akun anggota: ${created.error.message}`);
       }
       userId = created.data.user.id;
+      const profile = await service.from("profiles").upsert({
+        id: userId, email: input.email, full_name: input.full_name, is_platform_admin: false,
+      }, { onConflict: "id" });
+      if (profile.error) {
+        await service.auth.admin.deleteUser(userId);
+        throw new Error(`Gagal menyimpan profil anggota: ${profile.error.message}`);
+      }
     }
 
-    const profile = await service.from("profiles").upsert({
-      id: userId, email: input.email, full_name: input.full_name, is_platform_admin: false,
-    }, { onConflict: "id" });
-    if (profile.error) throw new Error(`Gagal menyimpan profil anggota: ${profile.error.message}`);
     const member = await service.from("organization_members")
-      .upsert({ org_id: context.activeMembership!.org_id, user_id: userId, role: input.role, is_active: true }, { onConflict: "org_id,user_id" })
+      .upsert({ org_id: orgId, user_id: userId!, role: input.role, is_active: true }, { onConflict: "org_id,user_id" })
       .select("id,org_id,user_id,role,is_active")
       .single();
-    if (member.error) throw new HttpError(409, "MEMBER_ALREADY_EXISTS", `Anggota tidak dapat ditambahkan: ${member.error.message}`);
+    if (member.error) {
+      if (!isExistingUser) {
+        await service.auth.admin.deleteUser(userId!);
+      }
+      throw new HttpError(409, "MEMBER_ALREADY_EXISTS", `Anggota tidak dapat ditambahkan: ${member.error.message}`);
+    }
     await recordSecurityAudit({
-      orgId: context.activeMembership!.org_id,
+      orgId,
       actorUserId: context.user.id,
       actorRole: context.role!,
       action: "MEMBER_ADDED",

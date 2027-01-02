@@ -14,24 +14,25 @@ export function OrgSettingsForm({ initialSettings, canEdit }: { initialSettings:
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     api<OrganizationSettings>("/api/org/settings")
-      .then(setSettings)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Pengaturan tidak dapat dimuat."))
-      .finally(() => setLoading(false));
+      .then((data) => { if (!cancelled) setSettings(data); })
+      .catch((cause: unknown) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Pengaturan tidak dapat dimuat."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
     setSaving(true);
     setError("");
     setNotice("");
     try {
       const saved = await api<OrganizationSettings>("/api/org/settings", {
-        name: String(form.get("name") ?? ""),
-        business_category: String(form.get("business_category") ?? ""),
-        allow_owner_self_approve: form.get("allow_owner_self_approve") === "on",
-      });
+        name: settings.name,
+        business_category: settings.business_category,
+        allow_owner_self_approve: settings.allow_owner_self_approve,
+      }, "PATCH");
       setSettings(saved);
       setNotice("Pengaturan organisasi berhasil disimpan.");
     } catch (cause) {
@@ -57,14 +58,14 @@ export function OrgSettingsForm({ initialSettings, canEdit }: { initialSettings:
       <form className="mt-5 space-y-4" onSubmit={submit}>
         <div>
           <label htmlFor="org-name" className="font-semibold">Nama organisasi</label>
-          <input id="org-name" className="field" name="name" defaultValue={settings.name} required minLength={2} maxLength={120} disabled={!canEdit || saving || loading} />
+          <input id="org-name" className="field" name="name" value={settings.name ?? ""} onChange={(event) => setSettings((current) => ({ ...current, name: event.target.value }))} required minLength={2} maxLength={120} disabled={!canEdit || saving || loading} />
         </div>
         <div>
           <label htmlFor="org-category" className="font-semibold">Kategori usaha</label>
-          <input id="org-category" className="field" name="business_category" defaultValue={settings.business_category} required minLength={2} maxLength={100} disabled={!canEdit || saving || loading} />
+          <input id="org-category" className="field" name="business_category" value={settings.business_category ?? ""} onChange={(event) => setSettings((current) => ({ ...current, business_category: event.target.value }))} required minLength={2} maxLength={100} disabled={!canEdit || saving || loading} />
         </div>
         <label className="flex items-start gap-3 rounded-md border border-slate-200 p-3">
-          <input className="mt-1" type="checkbox" name="allow_owner_self_approve" defaultChecked={settings.allow_owner_self_approve} disabled={!canEdit || saving || loading} />
+          <input className="mt-1" type="checkbox" name="allow_owner_self_approve" checked={Boolean(settings.allow_owner_self_approve)} onChange={(event) => setSettings((current) => ({ ...current, allow_owner_self_approve: event.target.checked }))} disabled={!canEdit || saving || loading} />
           <span><span className="block font-semibold">Izinkan persetujuan mandiri pemilik</span><span className="block text-sm text-slate-600">Jika aktif, pemilik dapat menyetujui batch yang dibuatnya sendiri. Semua persetujuan tetap dicatat.</span></span>
         </label>
         {canEdit && <button className="btn" type="submit" disabled={saving || loading}>{saving ? "Menyimpan..." : "Simpan pengaturan"}</button>}

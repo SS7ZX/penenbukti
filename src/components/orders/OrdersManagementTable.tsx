@@ -71,7 +71,7 @@ export function OrdersManagementTable({ canUpdate }: { canUpdate: boolean }) {
       await api(`/api/orders/${encodeURIComponent(order.order_id)}`, {
         fulfillment_status: nextStatus,
         tracking_number: trackingNumber || null,
-      });
+      }, "PATCH");
       setNotice(`Status ${order.order_id} diperbarui menjadi ${STATUS_LABELS[nextStatus]}.`);
       await loadOrders();
     } catch (cause) {

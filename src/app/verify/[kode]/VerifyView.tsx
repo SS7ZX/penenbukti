@@ -7,7 +7,15 @@ import { PassportPublicCard, type PublicPayload } from "@/components/verify/Pass
 import { SampleOrderButton } from "@/components/verify/SampleOrderButton";
 import { Header } from "@/components/layout/Header";
 
-type Data = { integrity_valid: boolean; passport: { canonical_payload: PublicPayload; payload_sha256: string }; recent_order_status: string | null };
+type Data = {
+  integrity_valid: boolean;
+  passport: {
+    canonical_payload: PublicPayload;
+    payload_sha256: string;
+    is_sandbox?: boolean;
+    self_approved_by_owner?: boolean;
+  };
+};
 
 export function VerifyView() {
   const { kode } = useParams<{ kode: string }>();
@@ -35,8 +43,24 @@ export function VerifyView() {
           <h1 className="mt-2 text-3xl font-extrabold text-brand">Paspor batch pangan</h1>
         </header>
         <IntegrityHashBadge valid={d.integrity_valid} hash={d.passport.payload_sha256} />
+        {d.passport.is_sandbox === true && (
+          <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+            Mode Simulasi: Paspor ini dibuat dari data fiktif untuk demonstrasi.
+          </p>
+        )}
+        {d.passport.self_approved_by_owner === true && (
+          <p role="note" className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm font-medium text-slate-800">
+            Disetujui mandiri oleh pemilik usaha.
+          </p>
+        )}
         <PassportPublicCard p={d.passport.canonical_payload} />
-        {d.recent_order_status && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700">Status pesanan terakhir: <strong>{d.recent_order_status}</strong></p>}
+        {d.integrity_valid && (
+          <div className="flex flex-wrap gap-2">
+            <a className="btn inline-block" href={`/api/verify/${encodeURIComponent(kode)}/pdf`}>
+              Unduh PDF Paspor
+            </a>
+          </div>
+        )}
         {d.integrity_valid && <SampleOrderButton code={kode} onRefresh={load} />}
       </main>
     </>

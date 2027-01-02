@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PRIVATE_PATHS = ["/dashboard", "/orders", "/team", "/settings", "/admin"];
@@ -48,7 +49,12 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError) throw new Error(`Gagal memverifikasi sesi pengguna: ${authError.message}`);
+  if (authError) {
+    const message = authError.message;
+    if (!isAuthSessionMissingError(authError)) {
+      throw new Error(`Gagal memverifikasi sesi pengguna: ${message}`);
+    }
+  }
   const pathname = request.nextUrl.pathname;
 
   if (!user && isPrivatePath(pathname)) {

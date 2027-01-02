@@ -6,6 +6,8 @@ import { createBatch, startAudit } from "@/lib/api/batch-service";
 import { SCENARIOS } from "@/lib/scenarios/definitions";
 import { enforceMonthlyBatchQuota, getAuthContext, getBatchCreateContext } from "@/lib/auth/session";
 import { getOrCreateSandboxSessionId } from "@/lib/auth/sandbox-cookie";
+import { requestIp } from "@/lib/auth/api";
+import { enforceSandboxRateLimit, recordSandboxCreationAudit } from "@/lib/security/rate-limit";
 import { hasEnv } from "@/lib/config/env";
 
 export const maxDuration = 300;
@@ -28,15 +30,20 @@ export async function POST(req: Request) {
     })));
     const authConfigured = hasEnv("NEXT_PUBLIC_SUPABASE_URL") && hasEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") && hasEnv("SUPABASE_SERVICE_ROLE_KEY");
     const context = authConfigured ? await getAuthContext() : null;
+    const ipAddress = requestIp(req);
+    let sandboxSessionId: string | null = null;
     let ownership: { orgId?: string | null; userId?: string | null; sandboxSessionId?: string | null };
     if (context && !force_sandbox) {
-      const allowed = await getBatchCreateContext();
+      const allowed = await getBatchCreateContext(context);
       await enforceMonthlyBatchQuota(allowed.orgId);
       ownership = { orgId: allowed.orgId, userId: allowed.context.user.id };
     } else {
-      ownership = { sandboxSessionId: await getOrCreateSandboxSessionId() };
+      sandboxSessionId = await getOrCreateSandboxSessionId();
+      await enforceSandboxRateLimit(sandboxSessionId, ipAddress);
+      ownership = { sandboxSessionId };
     }
     const id = await createBatch({ ...meta, scenario_key }, uploads, ownership);
+    if (sandboxSessionId) await recordSandboxCreationAudit(sandboxSessionId, ipAddress, id);
     await startAudit(id, "DRAFT");
     return ok({ batch_id: id }, 201);
   });

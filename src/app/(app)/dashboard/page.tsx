@@ -17,7 +17,7 @@ export default async function DashboardPage() {
           <h1 className="mt-2 text-3xl font-extrabold text-brand sm:text-4xl">{organization?.name ?? "Dashboard"}</h1>
           <p className="mt-2 max-w-2xl text-slate-600">Pantau audit, tindak lanjut temuan, dan status paspor dalam satu tempat.</p>
         </div>
-        <Link href="/" className="btn">Mulai pemeriksaan</Link>
+        <Link href="/scan" className="btn">Mulai pemeriksaan</Link>
       </header>
       {organization && (
         <section className="grid gap-4 sm:grid-cols-2" aria-label="Ringkasan organisasi">

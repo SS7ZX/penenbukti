@@ -15,7 +15,11 @@ export async function createSupabaseServerAuthClient() {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+          try {
+            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+          } catch {
+            // Diabaikan saat render Server Component; refresh sesi ditangani proxy.ts.
+          }
         },
       },
     },
