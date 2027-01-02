@@ -6,7 +6,7 @@ import { assertTransition } from "../rules/state-machine";
 import { mergeUnreadableFields } from "../rules/unreadable-fields";
 import { hasEnv } from "../config/env";
 import { logError } from "../utils/logger";
-import { extract, type DocFile } from "./gemini-client";
+import { AIExtractionError, extract, type DocFile } from "./gemini-client";
 import { TASKS } from "./prompts";
 import * as S from "./schemas";
 import { recordSecurityAudit } from "../auth/audit-log";
@@ -205,7 +205,9 @@ export async function runAudit(batchId: string) {
       ? "GEMINI_API_KEY belum dikonfigurasi di environment server"
       : !hasEnv("GEMINI_MODEL")
         ? "GEMINI_MODEL belum dikonfigurasi di environment server"
-        : "Audit gagal diproses. Silakan coba lagi.";
+        : error instanceof AIExtractionError
+          ? error.message
+          : "Audit gagal diproses. Silakan coba lagi.";
     await update({ status: "FAILED_SYSTEM", error_message: message });
     return null;
   }

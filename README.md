@@ -118,6 +118,7 @@ Salin `.env.example` menjadi `.env.local` dan lengkapi variabel berikut:
 | `SUPABASE_SERVICE_ROLE_KEY` | Wajib (Server-only) | Service role key Supabase. Jangan pernah diekspos ke klien atau di-commit. |
 | `GEMINI_API_KEY` | Wajib (Server-only) | API key Google Gemini untuk ekstraksi dokumen. |
 | `GEMINI_MODEL` | Wajib | Nama model Gemini yang digunakan (misalnya model flash/pro yang aktif di akun Gemini Anda). |
+| `GEMINI_TIMEOUT_MS` | Opsional | Batas waktu per panggilan Gemini dalam milidetik (default `40000`, rentang `5000`–`120000`). |
 | `SANDBOX_SESSION_SECRET` | Wajib saat `NODE_ENV=production` | Secret penandatangan cookie sesi sandbox terisolasi. Jika diisi (di semua environment, lokal maupun production), nilainya wajib minimal 32 karakter atau aplikasi akan melempar error. |
 | `DEMO_MODE_ENABLED` | Opsional (`true`/`false`) | Mengaktifkan tombol login akun demo pada antarmuka masuk. |
 | `DEMO_ADMIN_READONLY` | Opsional (`true`/`false`) | Menjaga akun admin demo dalam mode baca-saja (*read-only*). |

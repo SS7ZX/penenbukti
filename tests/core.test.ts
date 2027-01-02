@@ -18,6 +18,8 @@ import { offerEmail } from "../src/lib/outputs/email-resend";
 import { mergeUnreadableFields } from "../src/lib/rules/unreadable-fields";
 import { requestIp } from "../src/lib/auth/api";
 import { GET as getPublicPassportPdf } from "../src/app/api/verify/[kode]/pdf/route";
+import { checkGeminiHealth } from "../src/lib/ai/gemini-diagnostics";
+import { classifyGeminiError, aiFailureMessage, geminiTimeoutMs } from "../src/lib/ai/gemini-client";
 
 const base = {
   receipt: { supplier_name: "A", material_name: "B", lot_code: "lot-1", purchase_date: "2026-12-01", detected_allergens: [] as string[], label_raw_ingredients: null },
@@ -361,6 +363,91 @@ test("mergeUnreadableFields scopes fields per doc_type, deduplicates, and exclud
     mergeUnreadableFields("toString", ["lot_code"], ["valid_until"], []),
     [],
   );
+});
+
+test("gemini health check distinguishes valid config, missing model, auth, quota, and timeout", async () => {
+  const savedKey = process.env.GEMINI_API_KEY;
+  const savedModel = process.env.GEMINI_MODEL;
+  const restore = () => {
+    if (savedKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedKey;
+    if (savedModel === undefined) delete process.env.GEMINI_MODEL; else process.env.GEMINI_MODEL = savedModel;
+  };
+  try {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
+    let calls = 0;
+    const notConfigured = await checkGeminiHealth({ fetchImpl: (async () => { calls++; return new Response("{}"); }) as typeof fetch });
+    assert.equal(notConfigured.status, "not_configured");
+    assert.equal(notConfigured.configured, false);
+    assert.equal(calls, 0);
+
+    process.env.GEMINI_API_KEY = "test-secret-key";
+    process.env.GEMINI_MODEL = "gemini-2.5-flash";
+
+    let seenUrl = "";
+    const ok = await checkGeminiHealth({
+      fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        seenUrl = String(input);
+        assert.equal(new Headers(init?.headers).get("x-goog-api-key"), "test-secret-key");
+        return new Response(JSON.stringify({ supportedGenerationMethods: ["generateContent"] }), { status: 200 });
+      }) as typeof fetch,
+    });
+    assert.deepEqual(ok, { configured: true, status: "ok", model: "gemini-2.5-flash" });
+    assert.equal(seenUrl, "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash");
+
+    const modelMissing = await checkGeminiHealth({ fetchImpl: (async () => new Response("{}", { status: 404 })) as typeof fetch });
+    assert.equal(modelMissing.status, "model_not_found");
+
+    const invalidKey = await checkGeminiHealth({ fetchImpl: (async () => new Response(JSON.stringify({ error: { status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } }), { status: 400 })) as typeof fetch });
+    assert.equal(invalidKey.status, "invalid_key");
+
+    const quota = await checkGeminiHealth({ fetchImpl: (async () => new Response("{}", { status: 429 })) as typeof fetch });
+    assert.equal(quota.status, "quota_exceeded");
+
+    const timeout = await checkGeminiHealth({ fetchImpl: (async () => { const e = new Error("timeout"); e.name = "TimeoutError"; throw e; }) as typeof fetch });
+    assert.equal(timeout.status, "timeout");
+
+    const offline = await checkGeminiHealth({ fetchImpl: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
+    assert.equal(offline.status, "network_error");
+  } finally {
+    restore();
+  }
+});
+
+test("geminiTimeoutMs treats blank and invalid env as default and clamps configured values", () => {
+  const saved = process.env.GEMINI_TIMEOUT_MS;
+  try {
+    delete process.env.GEMINI_TIMEOUT_MS;
+    assert.equal(geminiTimeoutMs(), 40_000);
+    process.env.GEMINI_TIMEOUT_MS = "";
+    assert.equal(geminiTimeoutMs(), 40_000);
+    process.env.GEMINI_TIMEOUT_MS = "   ";
+    assert.equal(geminiTimeoutMs(), 40_000);
+    process.env.GEMINI_TIMEOUT_MS = "abc";
+    assert.equal(geminiTimeoutMs(), 40_000);
+    process.env.GEMINI_TIMEOUT_MS = "1000";
+    assert.equal(geminiTimeoutMs(), 5_000);
+    process.env.GEMINI_TIMEOUT_MS = "999999";
+    assert.equal(geminiTimeoutMs(), 120_000);
+    process.env.GEMINI_TIMEOUT_MS = " 55000 ";
+    assert.equal(geminiTimeoutMs(), 55_000);
+  } finally {
+    if (saved === undefined) delete process.env.GEMINI_TIMEOUT_MS; else process.env.GEMINI_TIMEOUT_MS = saved;
+  }
+});
+
+test("AI errors are classified and expose a safe diagnostic code", () => {
+  const err = (name: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(name), { name, ...extra });
+  assert.equal(classifyGeminiError(err("TimeoutError")), "AI_TIMEOUT");
+  assert.equal(classifyGeminiError(err("AbortError")), "AI_TIMEOUT");
+  assert.equal(classifyGeminiError(err("ApiError", { status: 404 })), "AI_MODEL_NOT_FOUND");
+  assert.equal(classifyGeminiError(err("ApiError", { status: 429 })), "AI_RATE_LIMITED");
+  assert.equal(classifyGeminiError(err("ApiError", { status: 503 })), "AI_UNAVAILABLE");
+  assert.equal(classifyGeminiError(err("ApiError", { status: 400, message: "API_KEY_INVALID" })), "AI_AUTH");
+  assert.equal(classifyGeminiError(new TypeError("fetch failed")), "AI_NETWORK");
+  assert.equal(classifyGeminiError(new SyntaxError("Unexpected token")), "AI_INVALID_RESPONSE");
+  assert.match(aiFailureMessage("AI_TIMEOUT"), /AI_TIMEOUT/);
+  assert.match(aiFailureMessage("AI_AUTH"), /AI_AUTH/);
 });
 
 test("requestIp falls back to x-real-ip when x-forwarded-for head is empty or whitespace", () => {

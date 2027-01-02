@@ -11,6 +11,7 @@ interface Overview {
   published_passports: number;
   quarantined_injections: number;
   paid_sample_orders: number;
+  checks?: { gemini: { configured: boolean; status: string; model: string | null } };
   integrations: Record<string, boolean>;
 }
 
@@ -54,6 +55,11 @@ export function AdminOverviewCards() {
                 {name}: {ready ? "terhubung" : "belum dikonfigurasi"}
               </span>
             ))}
+            {data.checks?.gemini && (
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${data.checks.gemini.status === "ok" ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-900"}`}>
+                gemini: {data.checks.gemini.status === "ok" ? "terhubung" : `gagal (${data.checks.gemini.status})`}
+              </span>
+            )}
           </div>
         </>
       )}

@@ -100,6 +100,9 @@ export function AuditView() {
       <DisclaimerBanner />
       {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-crit">{error}</div>}
       {b.injection_detected && <SecurityAlertBanner snippets={b.quarantined_snippets} acknowledged={b.security_alert_acknowledged} />}
+      {b.status === "FAILED_SYSTEM" && b.error_message && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-crit">{b.error_message}</p>
+      )}
       <Stepper status={b.status} />
       <NextAction status={b.status}>
         {(b.status === "DRAFT" || b.status === "FAILED_SYSTEM") && canAnalyze && <button className="btn" disabled={busy} onClick={() => post("analyze")}>{busy ? "Memeriksa…" : b.status === "FAILED_SYSTEM" ? "Jalankan ulang audit" : "Mulai audit"}</button>}

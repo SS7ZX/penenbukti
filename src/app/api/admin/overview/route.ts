@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { handle, ok } from "@/lib/api/http";
 import { hasEnv } from "@/lib/config/env";
 import { requirePlatformAdmin } from "@/lib/auth/session";
+import { checkGeminiHealth } from "@/lib/ai/gemini-diagnostics";
 
 export async function GET() {
   await connection();
@@ -29,9 +30,9 @@ export async function GET() {
       published_passports: passports.count ?? 0,
       quarantined_injections: injections.count ?? 0,
       paid_sample_orders: paidOrders.count ?? 0,
+      checks: { gemini: await checkGeminiHealth() },
       integrations: {
         supabase: hasEnv("NEXT_PUBLIC_SUPABASE_URL") && hasEnv("SUPABASE_SERVICE_ROLE_KEY"),
-        gemini: hasEnv("GEMINI_API_KEY") && hasEnv("GEMINI_MODEL"),
         midtrans: hasEnv("MIDTRANS_SERVER_KEY"),
         resend: hasEnv("RESEND_API_KEY"),
         telegram: hasEnv("TELEGRAM_BOT_TOKEN") && hasEnv("TELEGRAM_CHAT_ID"),
